@@ -45,6 +45,9 @@ DEFAULT_STRATEGY_PATH = "data/strategy.json"
 # موقعیت‌های استراتژی تحت پایش پس‌زمینه (TP/SL) — فایل محلی gitignore-شده
 DEFAULT_STRATEGY_POSITIONS_PATH = "data/strategy_positions.json"
 
+# امنیت ورود داشبورد — هش رمز + TOTP اختیاری + کلید امضای نشست (فایل محلی ۰۶۰۰)
+DEFAULT_DASHBOARD_AUTH_PATH = "data/dashboard_auth.json"
+
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
     """خواندن عدد اعشاری از محیط؛ مقدار نامعتبر یا کمتر از حداقل → پیش‌فرض."""
@@ -111,6 +114,8 @@ class Settings:
     # دستیار استراتژی — KPIهای کاربر (فایل محلی gitignore-شده)
     strategy_path: str = DEFAULT_STRATEGY_PATH
     strategy_positions_path: str = DEFAULT_STRATEGY_POSITIONS_PATH
+    # امنیت ورود داشبورد — رمز از محیط یا فایل محلی gitignore-شده
+    dashboard_auth_path: str = DEFAULT_DASHBOARD_AUTH_PATH
 
 
 def load_settings() -> Settings:
@@ -145,6 +150,9 @@ def load_settings() -> Settings:
         strategy_path=(os.environ.get("OKEX_STRATEGY_PATH", "") or DEFAULT_STRATEGY_PATH),
         strategy_positions_path=(
             os.environ.get("OKEX_STRATEGY_POSITIONS_PATH", "") or DEFAULT_STRATEGY_POSITIONS_PATH
+        ),
+        dashboard_auth_path=(
+            os.environ.get("OKEX_DASHBOARD_AUTH_PATH", "") or DEFAULT_DASHBOARD_AUTH_PATH
         ),
     )
 

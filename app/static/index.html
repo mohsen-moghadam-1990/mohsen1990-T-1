@@ -158,6 +158,12 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
 #strat-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 #strat-result table{font-size:12.5px}
 .strat-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:12px;margin-top:6px}
+#auth-panel{background:linear-gradient(135deg,rgba(239,68,68,.06),rgba(245,158,11,.06));border:1px solid rgba(239,68,68,.35)}
+#auth-form{display:grid;grid-template-columns:1.2fr .8fr auto;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+@media(max-width:760px){#auth-form{grid-template-columns:1fr}}
+#auth-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#auth-form input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#auth-badge{cursor:pointer}
 </style>
 </head>
 <body>
@@ -166,10 +172,22 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
   <div class="badges">
     <span class="badge ro" id="ro-badge">فقط‌خواندنی · بدون کلید API</span>
     <span class="badge demo" id="mode-badge">در حال اتصال…</span>
+    <span class="badge" id="auth-badge" hidden>🔐 ورود</span>
   </div>
 </header>
 <div id="demo-banner" hidden>⚠️ <b>حالت نمایشی:</b> در این محیط دسترسی به sapi.ok-ex.io ممکن نیست؛ همهٔ داده‌ها ساختگی‌اند و فقط برای پیش‌نمایش رابط کاربری. روی سیستم خودتان بدون OKEX_DEMO اجرا کنید تا دادهٔ واقعی ببینید.</div>
 <main>
+  <section class="panel" id="auth-panel" hidden>
+    <h2>🔐 ورود به داشبورد</h2>
+    <div id="auth-msg" class="muted" style="font-size:12.5px;margin-bottom:8px"></div>
+    <div id="auth-form">
+      <div><label id="auth-pass-label">رمز داشبورد</label><input id="auth-pass" type="password" autocomplete="current-password"></div>
+      <div id="auth-code-wrap" hidden><label>کد دومرحله‌ای (TOTP)</label><input id="auth-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+      <div style="display:flex;align-items:flex-end;gap:8px"><button class="btn-ghost" id="auth-submit" style="border-color:var(--accent);color:var(--accent)">ورود</button></div>
+    </div>
+    <p class="muted" style="font-size:11px;margin:8px 0 0">برای حالت سخت‌گیرانه از ابتدا متغیر محیطی OKEX_DASHBOARD_PASSWORD را تنظیم کنید؛ CLI: python tools/setup_auth.py set-password</p>
+  </section>
+
   <section class="panel" id="kpi-panel" style="margin-top:12px">
     <h2>🎯 شروع استراتژی — ابتدا هر دو KPI خود را وارد کنید</h2>
     <div id="kpi-gate">
@@ -1224,6 +1242,60 @@ qs("#strat-build").addEventListener("click", buildProposal);
 qs("#strat-paper").addEventListener("click", executePaper);
 qs("#strat-symbol").addEventListener("keydown", e => { if(e.key === "Enter") buildProposal(); });
 loadStrategyStatus();
+// ---------------- امنیت ورود داشبورد ----------------
+async function refreshAuthUI(){
+  try{
+    const d = await api("/api/auth/status");
+    const panel = qs("#auth-panel");
+    if(!d.configured){
+      // راه‌اندازی اولیه: داشبورد باز است؛ راهنمای ساخت رمز را نشان می‌دهیم
+      panel.hidden = false;
+      qs("#auth-pass-label").textContent = "ساخت رمز داشبورد (حداقل " + d.minPasswordLength + " نویسه)";
+      qs("#auth-msg").innerHTML = "🟢 داشبورد فعلاً باز است — برای قفل‌کردن، همین حالا رمز بسازید (پس از ساخت، بخش‌های کلید/معامله/هشدار/استراتژی قفل می‌شوند).";
+      qs("#auth-code-wrap").hidden = true;
+      qs("#auth-submit").textContent = "ساخت رمز و ورود";
+    } else if(!d.authenticated){
+      panel.hidden = false;
+      qs("#auth-pass-label").textContent = "رمز داشبورد";
+      qs("#auth-msg").innerHTML = "🔒 داشبورد قفل است — برای دیدن کلیدها، معاملهٔ واقعی، هشدارها و استراتژی وارد شوید (بازار عمومی آزاد است).";
+      qs("#auth-code-wrap").hidden = !d.totpEnabled;
+      qs("#auth-submit").textContent = "ورود";
+    } else {
+      panel.hidden = true;
+    }
+    const badge = qs("#auth-badge");
+    badge.hidden = false;
+    if(d.configured && d.authenticated){
+      badge.textContent = "🚪 خروج";
+      badge.onclick = async () => { await fetch("/api/auth/logout", {method:"POST"}); await refreshAuthUI(); };
+    } else {
+      badge.textContent = "🔐 ورود";
+      badge.onclick = () => { panel.hidden = false; qs("#auth-pass").focus(); };
+    }
+  }catch(e){ /* بی‌اهمیت — پنل پیش‌فرض */ }
+}
+async function authSubmit(){
+  const pass = qs("#auth-pass").value;
+  const code = qs("#auth-code-wrap").hidden ? null : qs("#auth-code").value;
+  const body = {password: pass};
+  if(code) body.code = code;
+  const res = await fetch("/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    qs("#auth-msg").innerHTML = `<span class="down">✗ ${esc(String(msg))}</span>`;
+    return;
+  }
+  qs("#auth-pass").value = ""; qs("#auth-code").value = "";
+  await refreshAuthUI();
+  if(typeof loadAlerts === "function") loadAlerts();
+  if(typeof loadMonitor === "function") loadMonitor();
+  if(typeof loadStrategyStatus === "function") loadStrategyStatus();
+}
+qs("#auth-submit").addEventListener("click", authSubmit);
+qs("#auth-pass").addEventListener("keydown", e => { if(e.key === "Enter") authSubmit(); });
+qs("#auth-code").addEventListener("keydown", e => { if(e.key === "Enter") authSubmit(); });
+refreshAuthUI();
+
 // ---------------- پایش خودکار موقعیت‌های استراتژی ----------------
 function monitorRow(p){
   const chip = p.status === "watching"

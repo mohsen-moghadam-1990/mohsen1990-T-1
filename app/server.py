@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -31,6 +32,20 @@ from .alerts import (
     run_alert_check,
 )
 from .analysis import summarize
+from .auth import (
+    MIN_PASSWORD_LEN,
+    SESSION_COOKIE,
+    SESSION_TTL_MS,
+    AuthStore,
+    LoginRateLimiter,
+    make_session_token,
+    new_totp_secret,
+    otpauth_uri,
+    resolve_password_from_env,
+    verify_password,
+    verify_session_token,
+    verify_totp,
+)
 from .client import INTERVALS, OkexClient
 from .common import InvalidSymbolError, OkexError, normalize_symbol
 from .config import get_settings
@@ -105,6 +120,41 @@ def get_strategy_store() -> StrategyStore:
 def get_position_store() -> StrategyPositionStore:
     """ذخیره‌گاه موقعیت‌های استراتژی تحت پایش (فایل gitignore-شدهٔ data/strategy_positions.json)."""
     return StrategyPositionStore(get_settings().strategy_positions_path)
+
+
+@lru_cache(maxsize=1)
+def get_auth_store() -> AuthStore:
+    """ذخیره‌گاه پیکربندی ورود داشبورد (فایل gitignore-شده؛ مسیر از تنظیمات)."""
+    return AuthStore(get_settings().dashboard_auth_path)
+
+
+login_rate_limiter = LoginRateLimiter()
+
+
+def _dashboard_auth_enabled() -> bool:
+    """احراز فعال است اگر رمز از محیط یا فایل تنظیم شده باشد؛ وگرنه حالت راه‌اندازی (باز)."""
+    if resolve_password_from_env():
+        return True
+    record = get_auth_store().load()
+    return bool(record and record.get("password"))
+
+
+def _request_session_token(request: Request) -> str | None:
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if cookie:
+        return cookie
+    header = request.headers.get("Authorization", "")
+    if header.startswith("Bearer "):
+        return header[7:].strip() or None
+    return None
+
+
+def _session_valid(request: Request) -> bool:
+    token = _request_session_token(request)
+    if not token:
+        return False
+    secret = get_auth_store().session_secret()
+    return verify_session_token(secret, token, int(time.time() * 1000))
 
 
 def get_paper_engine(
@@ -190,6 +240,26 @@ async def _alert_watch_loop() -> None:
 
 
 app = FastAPI(title="OK-EX Market Viewer (read-only)", version=__version__, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def dashboard_auth_guard(request: Request, call_next: Any) -> Any:
+    """قفل داشبورد روی مسیرهای شخصی/خطرناک — دادهٔ عمومی بازار و /api/auth باز می‌مانند.
+
+    اگر رمز تنظیم نشده باشد (راه‌اندازی اولیه) همه‌چیز باز است و نخستین «ساخت رمز»
+    در UI آن را قفل می‌کند؛ برای حالت سخت‌گیرانه OKEX_DASHBOARD_PASSWORD را تنظیم کنید.
+    """
+    path = request.url.path
+    protected = (
+        path.startswith("/api/keys")
+        or path.startswith("/api/live")
+        or path.startswith("/api/paper")
+        or path.startswith("/api/alerts")
+        or path.startswith("/api/strategy")
+    )
+    if protected and _dashboard_auth_enabled() and not _session_valid(request):
+        return JSONResponse(status_code=401, content={"detail": "برای این بخش باید وارد شوید"})
+    return await call_next(request)
 
 
 @app.exception_handler(OkexError)
@@ -966,3 +1036,118 @@ def api_strategy_monitor_delete(
     if not deleted:
         raise HTTPException(status_code=404, detail=f"موقعیت {position_id} یافت نشد")
     return {"deleted": True, "id": position_id}
+
+
+# ---------------- امنیت ورود داشبورد — رمز + TOTP اختیاری + نشست امضاشده ----------------
+
+
+class LoginRequest(BaseModel):
+    """ورود: رمز (+ کد TOTP فقط اگر فعال باشد). در راه‌اندازی اولیه، رمز ساخته می‌شود."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    password: str
+    code: str | None = None
+
+
+@app.get("/api/auth/status")
+def api_auth_status(request: Request) -> dict[str, Any]:
+    """وضعیت قفل داشبورد: تنظیم‌شده بودن رمز، وضعیت نشست، فعال بودن TOTP."""
+    record = get_auth_store().load()
+    env_password = resolve_password_from_env()
+    return {
+        "configured": _dashboard_auth_enabled(),
+        "authenticated": (_session_valid(request) if _dashboard_auth_enabled() else True),
+        "totpEnabled": bool(record and record.get("totpSecret")),
+        "envPassword": env_password is not None,
+        "minPasswordLength": MIN_PASSWORD_LEN,
+        "readOnly": True,
+    }
+
+
+@app.post("/api/auth/login")
+def api_auth_login(body: LoginRequest) -> Response:
+    """ورود یا ساخت رمز در راه‌اندازی اولیه — نشست در کوکی HttpOnly تنظیم می‌شود."""
+    import time as _time
+
+    now_ms = int(_time.time() * 1000)
+    if login_rate_limiter.is_locked():
+        raise HTTPException(
+            status_code=429, detail="تلاش‌های ناموفق زیاد است — چند دقیقه بعد دوباره امتحان کنید"
+        )
+    env_password = resolve_password_from_env()
+    store = get_auth_store()
+    record = store.load()
+    if env_password:
+        expected_password: str | None = env_password
+        password_record = None
+    elif record and record.get("password"):
+        expected_password = None
+        password_record = record["password"]
+    else:
+        # راه‌اندازی اولیه: نخستین رمز ساخته می‌شود و داشبورد از این پس قفل است
+        if len(body.password) < MIN_PASSWORD_LEN:
+            raise HTTPException(
+                status_code=400, detail=f"رمز باید حداقل {MIN_PASSWORD_LEN} نویسه باشد"
+            )
+        record = store.set_password(body.password)
+        password_record = record["password"]
+        expected_password = None
+    if expected_password is not None:
+        ok = hmac.compare_digest(body.password, expected_password)
+    elif password_record is not None:
+        ok = verify_password(body.password, password_record)
+    else:
+        ok = False
+    if not ok:
+        login_rate_limiter.record_failure()
+        raise HTTPException(status_code=401, detail="رمز نادرست است")
+    totp_secret = str(record.get("totpSecret")) if record and record.get("totpSecret") else None
+    if env_password and record and record.get("totpSecret"):
+        totp_secret = str(record["totpSecret"])
+    if totp_secret:
+        if not body.code or not verify_totp(totp_secret, body.code):
+            raise HTTPException(status_code=401, detail="کد دومرحله‌ای نادرست یا خالی است")
+    login_rate_limiter.reset()
+    token = make_session_token(store.session_secret(), now_ms, SESSION_TTL_MS)
+    response = JSONResponse(content={"authenticated": True, "readOnly": True})
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=SESSION_TTL_MS // 1000,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/auth/logout")
+def api_auth_logout() -> Response:
+    """خروج — حذف کوکی نشست."""
+    response = JSONResponse(content={"authenticated": False, "readOnly": True})
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return response
+
+
+@app.post("/api/auth/totp/enable")
+def api_auth_totp_enable(request: Request, body: LoginRequest) -> dict[str, Any]:
+    """فعال‌سازی دومرحله‌ای: رمز فعلی + کد از کلید تازه — کلید یک‌بار نمایش داده می‌شود."""
+    if not _session_valid(request):
+        raise HTTPException(status_code=401, detail="برای این کار باید وارد شده باشید")
+    if len(body.password) == 0:
+        raise HTTPException(status_code=400, detail="رمز لازم است")
+    env_password = resolve_password_from_env()
+    store = get_auth_store()
+    record = store.load() or {}
+    if env_password:
+        if not hmac.compare_digest(body.password, env_password):
+            raise HTTPException(status_code=401, detail="رمز نادرست است")
+    elif record.get("password"):
+        if not verify_password(body.password, record["password"]):
+            raise HTTPException(status_code=401, detail="رمز نادرست است")
+    else:
+        raise HTTPException(status_code=400, detail="ابتدا رمز داشبورد را بسازید")
+    secret = new_totp_secret()
+    store.set_totp_secret(secret)
+    return {"enabled": True, "secret": secret, "otpauthUri": otpauth_uri(secret), "readOnly": True}

@@ -6,6 +6,7 @@
 
 هیچ کلید API لازم نیست و هیچ سفارشی ارسال نمی‌شود — فقط GET به مسیرهای عمومی.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,7 +22,9 @@ def _fail(msg: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="بررسی فقط‌خواندنی اتصال به اوکی‌اکسچنج")
-    parser.add_argument("--symbol", default="BTC-USDT", help="نماد برای آزمون جزئیات (پیش‌فرض BTC-USDT)")
+    parser.add_argument(
+        "--symbol", default="BTC-USDT", help="نماد برای آزمون جزئیات (پیش‌فرض BTC-USDT)"
+    )
     parser.add_argument("--interval", default="1h", choices=INTERVALS)
     args = parser.parse_args()
 
@@ -42,21 +45,27 @@ def main() -> int:
                 top = sorted(tickers, key=lambda t: float(t.quote_volume or 0), reverse=True)[:5]
                 print("✅ tickers — پرمجامع‌ترین‌ها:")
                 for t in top:
-                    print(f"     {t.symbol:<12} آخر={t.last_price}  تغییر۲۴ساعت={t.price_change_percent}٪")
+                    print(
+                        f"     {t.symbol:<12} آخر={t.last_price}  تغییر۲۴ساعت={t.price_change_percent}٪"
+                    )
             except OkexError as exc:
                 ok = False
                 _fail(f"tickers: {exc}")
 
             try:
                 t = client.ticker(args.symbol)
-                print(f"✅ ticker {t.symbol}: آخر={t.last_price} سقف={t.high_price} کف={t.low_price}")
+                print(
+                    f"✅ ticker {t.symbol}: آخر={t.last_price} سقف={t.high_price} کف={t.low_price}"
+                )
             except OkexError as exc:
                 ok = False
                 _fail(f"ticker {args.symbol}: {exc}")
 
             try:
                 book = client.order_book(args.symbol, 10)
-                print(f"✅ book {args.symbol}: بهترین خرید={book.best_bid} بهترین فروش={book.best_ask} اسپرد={book.spread}")
+                print(
+                    f"✅ book {args.symbol}: بهترین خرید={book.best_bid} بهترین فروش={book.best_ask} اسپرد={book.spread}"
+                )
             except OkexError as exc:
                 ok = False
                 _fail(f"book {args.symbol}: {exc}")
@@ -72,7 +81,9 @@ def main() -> int:
             try:
                 candles = client.candles(args.symbol, args.interval, 100)
                 last_close = candles[-1].close if candles else "—"
-                print(f"✅ candles {args.interval}: {len(candles)} میله؛ آخرین بسته‌شدن: {last_close}")
+                print(
+                    f"✅ candles {args.interval}: {len(candles)} میله؛ آخرین بسته‌شدن: {last_close}"
+                )
             except OkexError as exc:
                 ok = False
                 _fail(f"candles {args.symbol}: {exc}")

@@ -4,21 +4,32 @@
 تا بتوان UI را جایی که دسترسی به sapi.ok-ex.io نیست (مثل پیش‌نمایش سندباکس) دید.
 داده‌ها تصادفیِ «قطعی» (seed شده) هستند تا بین اجراها پایدار بمانند.
 """
+
 from __future__ import annotations
 
 import math
 import random
 import time
 import zlib
+from decimal import Decimal
 
 from . import models as m
 from .client import BASE_URL, INTERVAL_MS
 from .common import InvalidSymbolError, normalize_symbol
 
 _SEED_ASSETS = [
-    ("BTC", 96450.0), ("ETH", 3542.0), ("SOL", 187.4), ("XRP", 2.28),
-    ("DOGE", 0.312), ("ADA", 0.87), ("AVAX", 36.7), ("TON", 5.14),
-    ("TRX", 0.241), ("LINK", 22.9), ("SHIB", 0.0000218), ("NOT", 0.0087),
+    ("BTC", 96450.0),
+    ("ETH", 3542.0),
+    ("SOL", 187.4),
+    ("XRP", 2.28),
+    ("DOGE", 0.312),
+    ("ADA", 0.87),
+    ("AVAX", 36.7),
+    ("TON", 5.14),
+    ("TRX", 0.241),
+    ("LINK", 22.9),
+    ("SHIB", 0.0000218),
+    ("NOT", 0.0087),
 ]
 
 _SIGMA = {"1m": 0.0015, "5m": 0.003, "15m": 0.005, "1h": 0.010, "4h": 0.020, "1d": 0.035}
@@ -57,19 +68,29 @@ class DemoProvider:
         return 1e-8
 
     # ---------------- رابط عمومی ----------------
+    @staticmethod
+    def _d(value: float | int | str) -> Decimal:
+        """Decimal قطعی برای مقادیر ساختگی (برخلاف models.dec هرگز None برنمی‌گرداند)."""
+        return Decimal(str(value))
+
     def pairs(self) -> list[m.Pair]:
         out = []
         for base, quote in self._pairs_spec():
             price = self._last(base, quote)
-            out.append(m.Pair(
-                symbol=f"{base}-{quote}", base=base, quote=quote,
-                price_tick=m.dec(self._tick(price) if quote == "USDT" else "1"),
-                quantity_tick=m.dec("0.0001" if quote == "USDT" else "0.5"),
-                min_notional=m.dec("5" if quote == "USDT" else "500000"),
-                max_notional=m.dec("200000" if quote == "USDT" else "50000000000"),
-                order_types=("LIMIT", "MARKET", "STOP_LIMIT", "STOP_MARKET"),
-                is_trade=True, is_cancel_order=True,
-            ))
+            out.append(
+                m.Pair(
+                    symbol=f"{base}-{quote}",
+                    base=base,
+                    quote=quote,
+                    price_tick=m.dec(self._tick(price) if quote == "USDT" else "1"),
+                    quantity_tick=m.dec("0.0001" if quote == "USDT" else "0.5"),
+                    min_notional=m.dec("5" if quote == "USDT" else "500000"),
+                    max_notional=m.dec("200000" if quote == "USDT" else "50000000000"),
+                    order_types=("LIMIT", "MARKET", "STOP_LIMIT", "STOP_MARKET"),
+                    is_trade=True,
+                    is_cancel_order=True,
+                )
+            )
         return out
 
     def tickers(self) -> list[m.Ticker]:
@@ -85,13 +106,21 @@ class DemoProvider:
             qv = math.exp(r.gauss(math.log(150_000), 1.0))
             if quote == "IRT":
                 qv *= self._last("USDT", "IRT")
-            out.append(m.Ticker(
-                symbol=sym, last_price=m.dec(last), open_price=m.dec(open_p),
-                high_price=m.dec(high), low_price=m.dec(low),
-                volume=m.dec(qv / last), quote_volume=m.dec(qv),
-                price_change=m.dec(last - open_p), price_change_percent=m.dec(change * 100),
-                weighted_avg_price=m.dec((high + low + last) / 3), update_time=self._now,
-            ))
+            out.append(
+                m.Ticker(
+                    symbol=sym,
+                    last_price=m.dec(last),
+                    open_price=m.dec(open_p),
+                    high_price=m.dec(high),
+                    low_price=m.dec(low),
+                    volume=m.dec(qv / last),
+                    quote_volume=m.dec(qv),
+                    price_change=m.dec(last - open_p),
+                    price_change_percent=m.dec(change * 100),
+                    weighted_avg_price=m.dec((high + low + last) / 3),
+                    update_time=self._now,
+                )
+            )
         return out
 
     def ticker(self, symbol: str) -> m.Ticker:
@@ -107,13 +136,16 @@ class DemoProvider:
         tick = self._tick(last) or last * 1e-4
         r = self._rng(sym, "book", self._now // 60_000)
         size = max(1, min(int(limit), 100))
-        bids, asks = [], []
+        bids: list[tuple[Decimal, Decimal]] = []
+        asks: list[tuple[Decimal, Decimal]] = []
         for i in range(size):
             level_qv = math.exp(r.gauss(math.log(4_000), 0.9))
             qty = max(level_qv / (last + tick * (i + 1)), 1e-12)
-            asks.append((m.dec(last + tick * (i + 1)), m.dec(qty)))
-            bids.append((m.dec(last - tick * (i + 1)), m.dec(qty * (1 + r.uniform(-0.3, 0.3)))))
-        return m.OrderBook(symbol=sym, bids=tuple(bids), asks=tuple(asks), update_id=self._now // 1000)
+            asks.append((self._d(last + tick * (i + 1)), self._d(qty)))
+            bids.append((self._d(last - tick * (i + 1)), self._d(qty * (1 + r.uniform(-0.3, 0.3)))))
+        return m.OrderBook(
+            symbol=sym, bids=tuple(bids), asks=tuple(asks), update_id=self._now // 1000
+        )
 
     def recent_trades(self, symbol: str, limit: int = 30) -> list[m.Trade]:
         sym = normalize_symbol(symbol)
@@ -123,11 +155,16 @@ class DemoProvider:
         for i in range(max(1, min(int(limit), 200))):
             price = last * (1 + r.gauss(0, 0.0004))
             qty = max(math.exp(r.gauss(math.log(0.05), 1.1)), 1e-9)
-            out.append(m.Trade(
-                id=str(self._now // 1000 - i),
-                price=m.dec(price), qty=m.dec(qty), quote_qty=m.dec(price * qty),
-                time=self._now - i * 2_000, is_buyer_maker=bool(r.getrandbits(1)),
-            ))
+            out.append(
+                m.Trade(
+                    id=str(self._now // 1000 - i),
+                    price=m.dec(price),
+                    qty=m.dec(qty),
+                    quote_qty=m.dec(price * qty),
+                    time=self._now - i * 2_000,
+                    is_buyer_maker=bool(r.getrandbits(1)),
+                )
+            )
         return out
 
     def candles(self, symbol: str, interval: str = "1h", limit: int = 200) -> list[m.Candle]:
@@ -154,8 +191,14 @@ class DemoProvider:
             hi = max(o, c) * (1 + abs(r.gauss(0, 0.002)))
             lo = min(o, c) * (1 - abs(r.gauss(0, 0.002)))
             qv = qv_level * (0.4 + r.random() * 1.6)
-            out.append(m.Candle(
-                open_time=t, open=m.dec(o), high=m.dec(hi), low=m.dec(lo),
-                close=m.dec(c), volume=m.dec(qv / c),
-            ))
+            out.append(
+                m.Candle(
+                    open_time=t,
+                    open=self._d(o),
+                    high=self._d(hi),
+                    low=self._d(lo),
+                    close=self._d(c),
+                    volume=self._d(qv / c),
+                )
+            )
         return out

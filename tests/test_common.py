@@ -27,7 +27,11 @@ def test_normalize_symbol_rejects_bad(raw):
 def test_unwrap_wrapped_success():
     assert unwrap_payload({"code": 100, "msg": "OK", "data": {"a": 1}}) == {"a": 1}
     assert unwrap_payload({"code": 200, "msg": "OK", "data": [1, 2]}) == [1, 2]
-    assert unwrap_payload({"code": 0, "msg": "OK", "data": None}) == {"code": 0, "msg": "OK", "data": None}
+    assert unwrap_payload({"code": 0, "msg": "OK", "data": None}) == {
+        "code": 0,
+        "msg": "OK",
+        "data": None,
+    }
 
 
 def test_unwrap_bare_passthrough():

@@ -1,10 +1,12 @@
 # اپ تحلیل و معاملهٔ ارز دیجیتال — اوکی‌اکسچنج ایرانی (ok-ex.io)
 
+[![CI](https://github.com/mohsen-moghadam-1990/mohsen1990-T-1/actions/workflows/ci.yml/badge.svg)](https://github.com/mohsen-moghadam-1990/mohsen1990-T-1/actions/workflows/ci.yml)
+
 پروژهٔ مرحله‌به‌مرحله برای **نمایش و تحلیل نمادهای اوکی‌اکسچنج ایرانی** (نه OKX بین‌المللی) با تمرکز بر عامل‌های عمیق LLM، شبیه‌سازی معامله و در انتها ثبت سفارش اسپات فقط با تأیید دستی کاربر.
 
 > ⚠️ هیچ‌کدام از خروجی‌های این پروژه توصیهٔ معاملاتی نیست.
 
-## وضعیت: مرحلهٔ ۱ — اتصال فقط‌خواندنی ✅ (در انتظار تأیید کاربر)
+## وضعیت: مرحلهٔ ۱ تکمیل و تأیید شد ✅ — مرحلهٔ بعد: عامل‌های تحلیل LLM
 
 در این مرحله کلید API دریافت/ذخیره نمی‌شود و هیچ سفارشی ارسال نمی‌شود.
 
@@ -20,7 +22,7 @@
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate        # ویندوز (PowerShell): .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 
 pytest                           # آزمون‌های آفلاین — بدون نیاز به اینترنت
 
@@ -37,6 +39,25 @@ OKEX_DEMO=1 uvicorn app.server:app --port 8000
 python -m tools.live_check                      # پیش‌فرض: BTC-USDT / 1h
 python -m tools.live_check --symbol ETH-USDT --interval 4h
 ```
+
+## استانداردهای مهندسی
+
+- **Lint و فرمت:** [ruff](https://docs.astral.sh/ruff/) — `make lint` / `make format` (پیکربندی در `pyproject.toml`)
+- **بررسی نوع:** mypy با تنظیم `strict` روی `app`، `tools` و `tests`
+- **آزمون:** pytest با ترنسپورت جعلی — کاملاً آفلاین، سریع و بدون نیاز به صرافی
+- **CI:** گیت‌هاب اکشنز (`.github/workflows/ci.yml`) — ruff + mypy + pytest روی پایتون ۳٫۱۱ و ۳٫۱۲
+- **pre-commit:** `.pre-commit-config.yaml` (فعال‌سازی با `pre-commit install`)
+- **پیکربندی ۱۲فاکتوری:** همهٔ تنظیمات از متغیرهای محیطی (`app/config.py`) — هیچ مقدار محرمانه‌ای در مخزن نیست:
+
+| متغیر محیطی | پیش‌فرض | توضیح |
+|---|---|---|
+| `OKEX_BASE_URL` | `https://sapi.ok-ex.io` | مبنای API صرافی |
+| `OKEX_DEMO` | خالی (خاموش) | `1` = دادهٔ ساختگی برای پیش‌نمایش UI |
+| `OKEX_TIMEOUT_SECONDS` | `15` | تایم‌اوت هر درخواست |
+| `OKEX_MIN_REQUEST_INTERVAL` | `0.5` | حداقل فاصلهٔ دو درخواست (~۱۲۰ در دقیقه) |
+
+- **تغییرات:** ثبت در `CHANGELOG.md` (قالب Keep a Changelog + نسخه‌گذاری معنایی)
+- **سبک کد:** تایپ‌هینت کامل، دی‌اکستراکتورهای فارسی، معماری لایه‌ای (کلاینت ← مدل ← تحلیل ← سرویس)
 
 ## امنیت این مرحله
 
@@ -72,11 +93,14 @@ app/
   models.py      Pair/Ticker/OrderBook/Trade/Candle (Decimal-safe)
   common.py      خطاها، unwrap پاسخ، همسان‌سازی نماد
   analysis.py    SMA/EMA/RSI/اسپرد/فشار خرید + خلاصهٔ آماری
+  config.py      تنظیمات از متغیرهای محیطی (شیوهٔ ۱۲فاکتوری)
   demo.py        دادهٔ ساختگی برای حالت نمایشی (OKEX_DEMO=1)
   server.py      FastAPI: داشبورد + API داخلی فقط‌خواندنی
   static/index.html  رابط کاربری فارسی (RTL، بدون وابستگی خارجی)
 tools/live_check.py  بررسی زندهٔ اتصال (روی سیستم کاربر)
 tests/          آزمون‌های آفلاین با ترنسپورت جعلی (بدون شبکه)
+.github/workflows/ci.yml  CI: ruff + mypy strict + pytest (py3.11/3.12)
+Makefile        make test / lint / typecheck / run / run-demo
 ```
 
 ## نقشهٔ راه (مرحله‌به‌مرحله، هر مرحله با تأیید کاربر)

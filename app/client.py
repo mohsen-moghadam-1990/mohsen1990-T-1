@@ -6,11 +6,11 @@
 - هیچ کلید API یا امضایی در این کد وجود ندارد و نباید اضافه شود.
 - هاست رسمی: https://sapi.ok-ex.io  (مستندات: https://docs.ok-ex.io)
 """
+
 from __future__ import annotations
 
 import threading
 import time
-from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -23,7 +23,7 @@ from .common import (
     normalize_symbol,
     unwrap_payload,
 )
-from .models import Candle, OrderBook, Pair, Trade, Ticker
+from .models import Candle, OrderBook, Pair, Ticker, Trade
 
 BASE_URL = "https://sapi.ok-ex.io"
 PUBLIC_PREFIX = "/api/v1/spot/public/"
@@ -77,16 +77,18 @@ def _raise_for_error_body(response: httpx.Response) -> None:
         payload = None
     if isinstance(payload, dict) and "code" in payload:
         try:
-            code = int(payload.get("code"))
+            code = int(str(payload.get("code")))
         except (TypeError, ValueError):
             code = None
         if code is not None and code not in SUCCESS_CODES:
             unwrap_payload(payload)  # InvalidSymbolError یا ApiError می‌سازد
     snippet = (response.text or "")[:200]
-    raise UnexpectedResponseError(f"HTTP {response.status_code} از {response.request.url.path}: {snippet}")
+    raise UnexpectedResponseError(
+        f"HTTP {response.status_code} از {response.request.url.path}: {snippet}"
+    )
 
 
-def _as_list(payload: Any, keys: tuple[str, ...]) -> list:
+def _as_list(payload: Any, keys: tuple[str, ...]) -> list[Any]:
     """استخراج فهرست از پاسخ (برهنه یا پیچیده در یکی از کلیدهای داده‌شده)."""
     if isinstance(payload, list):
         return payload
@@ -132,7 +134,7 @@ class OkexClient:
     def close(self) -> None:
         self._http.close()
 
-    def __enter__(self) -> "OkexClient":
+    def __enter__(self) -> OkexClient:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -205,7 +207,10 @@ class OkexClient:
         """معاملات اخیر: GET /api/v1/spot/public/trades?symbol=&limit= (حداکثر 1000)"""
         sym = normalize_symbol(symbol)
         n = max(1, min(int(limit), TRADES_LIMIT_MAX))
-        rows = _as_list(self._get(PUBLIC_PREFIX + "trades", {"symbol": sym, "limit": n}), ("trades", "res", "data"))
+        rows = _as_list(
+            self._get(PUBLIC_PREFIX + "trades", {"symbol": sym, "limit": n}),
+            ("trades", "res", "data"),
+        )
         return [Trade.from_api(r) for r in rows if isinstance(r, dict)]
 
     def candles(

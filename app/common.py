@@ -5,6 +5,7 @@
 - قالب نماد: «BASE-QUOTE» مثل BTC-USDT یا USDT-IRT
 - برخی پاسخ‌ها به شکل {"code":100,"msg":"...","data":...} و برخی برهنه می‌آیند
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -49,7 +50,11 @@ class UnexpectedResponseError(OkexError):
 
 def unwrap_payload(payload: Any) -> Any:
     """بازکردن پوستهٔ {"code":...,"data":...} اگر وجود داشته باشد؛ کدهای خطا به استثناء تبدیل می‌شوند."""
-    if isinstance(payload, dict) and "code" in payload and ("data" in payload or "msg" in payload or "error" in payload):
+    if (
+        isinstance(payload, dict)
+        and "code" in payload
+        and ("data" in payload or "msg" in payload or "error" in payload)
+    ):
         raw_code = payload.get("code")
         try:
             code: Any = int(raw_code)  # type: ignore[arg-type]
@@ -59,7 +64,9 @@ def unwrap_payload(payload: Any) -> Any:
             data = payload.get("data")
             return data if data is not None else payload
         if code == 118:
-            raise InvalidSymbolError(str(payload.get("error") or payload.get("msg") or "نماد نامعتبر است"))
+            raise InvalidSymbolError(
+                str(payload.get("error") or payload.get("msg") or "نماد نامعتبر است")
+            )
         raise ApiError(code, str(payload.get("msg") or payload.get("error") or payload))
     return payload
 
@@ -81,7 +88,9 @@ def normalize_symbol(symbol: str) -> str:
                 base, quote = s[: -len(q)], q
                 break
         if not quote:
-            raise ValueError(f"نمی‌توان ارز پایه/مقصد را از {symbol!r} تشخیص داد؛ از قالبی مثل BTC-USDT استفاده کنید")
+            raise ValueError(
+                f"نمی‌توان ارز پایه/مقصد را از {symbol!r} تشخیص داد؛ از قالبی مثل BTC-USDT استفاده کنید"
+            )
     if not base or not quote:
         raise ValueError(f"نماد نامعتبر: {symbol!r}")
     return f"{base}-{quote}"

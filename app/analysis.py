@@ -3,15 +3,18 @@
 هیچ‌کدام از این خروجی‌ها توصیهٔ معاملاتی نیستند؛ در مرحله‌های بعد، عامل‌های LLM
 روی همین داده‌ها تحلیل عمیق‌تر خواهند داد.
 """
+
 from __future__ import annotations
 
 import time
-from typing import Sequence
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any
 
 from .models import Candle, OrderBook, Ticker
 
 
-def _round(value, nd: int = 6):
+def _round(value: float | Decimal | None, nd: int = 6) -> float | None:
     return None if value is None else round(float(value), nd)
 
 
@@ -49,7 +52,7 @@ def rsi(closes: Sequence[float], period: int = 14) -> float | None:
     return 100.0 - 100.0 / (1.0 + rs)
 
 
-def book_stats(book: OrderBook, top: int = 10) -> dict:
+def book_stats(book: OrderBook, top: int = 10) -> dict[str, Any]:
     bb, ba = book.best_bid, book.best_ask
     spread = float(ba - bb) if (bb is not None and ba is not None) else None
     mid = float(book.mid) if book.mid is not None else None
@@ -69,11 +72,19 @@ def book_stats(book: OrderBook, top: int = 10) -> dict:
     }
 
 
-def summarize(symbol: str, ticker: Ticker, book: OrderBook, candles: list[Candle], interval: str) -> dict:
+def summarize(
+    symbol: str, ticker: Ticker, book: OrderBook, candles: list[Candle], interval: str
+) -> dict[str, Any]:
     """خلاصهٔ آماری یک نماد برای نمایش در داشبورد (نه توصیهٔ معاملاتی)."""
     closes = [float(c.close) for c in candles if c.close is not None]
-    last = float(ticker.last_price) if ticker.last_price is not None else (closes[-1] if closes else None)
-    change_pct = float(ticker.price_change_percent) if ticker.price_change_percent is not None else None
+    last = (
+        float(ticker.last_price)
+        if ticker.last_price is not None
+        else (closes[-1] if closes else None)
+    )
+    change_pct = (
+        float(ticker.price_change_percent) if ticker.price_change_percent is not None else None
+    )
     stats = book_stats(book)
     s20 = _round(sma(closes, 20), 8)
     s50 = _round(sma(closes, 50), 8)

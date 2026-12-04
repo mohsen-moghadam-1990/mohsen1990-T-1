@@ -3,6 +3,7 @@
 همهٔ قیمت‌ها و مقادیر در API اوکی‌اکسچنج به‌صورت «رشته» می‌آیند؛ اینجا به Decimal
 تبدیل می‌شوند تا در مراحل بعد (تحلیل و معامله) خطای ممیز شناور نداشته باشیم.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -54,7 +55,7 @@ class Pair:
     is_cancel_order: bool | None = None
 
     @classmethod
-    def from_api(cls, d: dict) -> "Pair":
+    def from_api(cls, d: dict[str, Any]) -> Pair:
         types = str(d.get("orderTypes") or "")
         return cls(
             symbol=str(d.get("symbol") or ""),
@@ -69,7 +70,7 @@ class Pair:
             is_cancel_order=_bool(d.get("isCancelOrder")),
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "symbol": self.symbol,
             "base": self.base,
@@ -99,7 +100,7 @@ class Ticker:
     update_time: int | None = None
 
     @classmethod
-    def from_api(cls, d: dict) -> "Ticker":
+    def from_api(cls, d: dict[str, Any]) -> Ticker:
         return cls(
             symbol=str(d.get("symbol") or ""),
             last_price=dec(d.get("lastPrice")),
@@ -114,7 +115,7 @@ class Ticker:
             update_time=_int(d.get("updateTime")),
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "symbol": self.symbol,
             "lastPrice": _s(self.last_price),
@@ -140,7 +141,7 @@ class OrderBook:
     update_id: int | None = None
 
     @classmethod
-    def from_api(cls, d: dict, symbol: str | None = None) -> "OrderBook":
+    def from_api(cls, d: dict[str, Any], symbol: str | None = None) -> OrderBook:
         def levels(rows: Any) -> tuple[tuple[Decimal, Decimal], ...]:
             out: list[tuple[Decimal, Decimal]] = []
             for r in rows or []:
@@ -153,7 +154,12 @@ class OrderBook:
                     out.append((p, q))
             return tuple(out)
 
-        return cls(symbol=symbol, bids=levels(d.get("bids")), asks=levels(d.get("asks")), update_id=_int(d.get("id")))
+        return cls(
+            symbol=symbol,
+            bids=levels(d.get("bids")),
+            asks=levels(d.get("asks")),
+            update_id=_int(d.get("id")),
+        )
 
     @property
     def best_bid(self) -> Decimal | None:
@@ -175,7 +181,7 @@ class OrderBook:
             return None
         return (self.best_bid + self.best_ask) / 2
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "symbol": self.symbol,
             "updateId": self.update_id,
@@ -194,7 +200,7 @@ class Trade:
     is_buyer_maker: bool | None = None
 
     @classmethod
-    def from_api(cls, d: dict) -> "Trade":
+    def from_api(cls, d: dict[str, Any]) -> Trade:
         trade_id = d.get("id")
         return cls(
             id=None if trade_id is None else str(trade_id),
@@ -205,7 +211,7 @@ class Trade:
             is_buyer_maker=_bool(d.get("isBuyerMaker")),
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "price": _s(self.price),
@@ -228,23 +234,28 @@ class Candle:
     volume: Decimal | None = None
 
     @classmethod
-    def from_api(cls, d: Any) -> "Candle | None":
+    def from_api(cls, d: Any) -> Candle | None:
         if not isinstance(d, dict):
             return None
         open_time = _int(d.get("time") or d.get("openTime") or d.get("open_time"))
-        o, h, l, c = dec(d.get("open")), dec(d.get("high")), dec(d.get("low")), dec(d.get("close"))
+        o, h, low, c = (
+            dec(d.get("open")),
+            dec(d.get("high")),
+            dec(d.get("low")),
+            dec(d.get("close")),
+        )
         if open_time is None or c is None or o is None:
             return None
         return cls(
             open_time=open_time,
             open=o,
             high=h if h is not None else c,
-            low=l if l is not None else c,
+            low=low if low is not None else c,
             close=c,
             volume=dec(d.get("volume")),
         )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "t": self.open_time,
             "o": _s(self.open),

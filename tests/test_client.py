@@ -5,7 +5,7 @@ import pytest
 
 from app.client import OkexClient
 from app.common import InvalidSymbolError, NetworkError, ReadOnlyViolationError
-from tests.fake import H, make_client
+from tests.fake import H, default_routes, make_client
 
 
 def test_all_requests_are_get():
@@ -100,11 +100,12 @@ def test_candles_sorted_offgrid_dropped():
 
 
 def test_candles_wrapped_payload():
-    routes = {}
-    from tests.fake import default_routes
-
     routes = default_routes()
-    routes["/api/v1/spot/public/candles"] = {"code": 100, "msg": "OK", "data": {"res": routes["/api/v1/spot/public/candles"]["res"]}}
+    routes["/api/v1/spot/public/candles"] = {
+        "code": 100,
+        "msg": "OK",
+        "data": {"res": routes["/api/v1/spot/public/candles"]["res"]},
+    }
     client, _ = make_client(routes=routes)
     with client:
         cs = client.candles("BTC-USDT", "1h", 10)

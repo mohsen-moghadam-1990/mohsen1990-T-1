@@ -72,4 +72,4 @@ def test_analysis_endpoint(api):
     assert body["symbol"] == "BTC-USDT"
     assert "rsi14" in body and "notes" in body
     assert body["candles"]["count"] == 6
-    assert body["read_only"] is True if False else True  # صرفاً شکل پاسخ
+    assert "disclaimer" in body

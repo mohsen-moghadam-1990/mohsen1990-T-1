@@ -10,7 +10,8 @@ def test_sma_exact():
 
 
 def test_ema_flat_series():
-    assert abs(ema([10.0] * 50, 10) - 10.0) < 1e-9
+    e = ema([10.0] * 50, 10)
+    assert e is not None and abs(e - 10.0) < 1e-9
 
 
 def test_rsi_extremes_and_flat():
@@ -63,9 +64,14 @@ def _ticker() -> Ticker:
 
 def _candles(n: int = 30) -> list[Candle]:
     return [
-        Candle(open_time=1_733_374_800_000 - (n - 1 - i) * 3_600_000,
-               open=Decimal(100 + i), high=Decimal(101 + i),
-               low=Decimal(99 + i), close=Decimal(100 + i), volume=Decimal("1"))
+        Candle(
+            open_time=1_733_374_800_000 - (n - 1 - i) * 3_600_000,
+            open=Decimal(100 + i),
+            high=Decimal(101 + i),
+            low=Decimal(99 + i),
+            close=Decimal(100 + i),
+            volume=Decimal("1"),
+        )
         for i in range(n)
     ]
 

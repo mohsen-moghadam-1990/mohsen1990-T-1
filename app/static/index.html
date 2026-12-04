@@ -116,6 +116,19 @@ td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 #live-msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:#86efac}
 #live-msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
 .live-table{margin-top:10px}
+#deriv-panel{background:var(--panel2)}
+#deriv-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);color:var(--warn);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#deriv-form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:760px){#deriv-form{grid-template-columns:1fr 1fr}}
+#deriv-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#deriv-form input,#deriv-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#deriv-result table{font-size:12.5px}
+.risk-class{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;display:inline-block}
+.risk-بحرانی,.risk-بسیار{background:rgba(239,68,68,.18);color:var(--down)}
+.risk-بالا{background:rgba(245,158,11,.18);color:var(--warn)}
+.risk-متوسط{background:rgba(56,189,248,.15);color:var(--accent)}
+.risk-کم{background:rgba(34,197,94,.15);color:var(--up)}
+#deriv-notes{font-size:12.5px;color:var(--muted);margin-top:8px;padding-inline-start:18px}
 footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -255,6 +268,20 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
         <button class="btn-ghost" id="live-cancel-preview">انصراف</button>
       </div>
       <div id="live-msg"></div>
+    </div>
+    <div class="panel" id="deriv-panel" style="margin-top:12px">
+      <h2>🧯 تحلیل ریسک بازار تعهدی (فقط‌خواندنی)</h2>
+      <div id="deriv-banner">📌 <b>واقعیت تأییدشده:</b> بازار تعهدی روی وب‌سایت صرافی فعال است (اهرم تا ۱۵۰x، Cross) اما <b>هیچ اندپوینت تعهدی در مستندات REST منتشر نشده</b> و طبق بررسی ما، ثبت سفارش تعهدی با API غیرفعال است. این پنل فقط <b>تحلیل ریسک</b> بر اساس قیمت/کندل واقعی انجام می‌دهد و هرگز سفارش نمی‌سازد.</div>
+      <div id="deriv-form">
+        <div><label>نماد</label><input id="deriv-symbol" value="BTC-USDT"></div>
+        <div><label>جهت موقعیت</label><select id="deriv-side"><option value="long">لانگ (خرید)</option><option value="short">شورت (فروش)</option></select></div>
+        <div><label>اهرم</label><select id="deriv-leverage"></select></div>
+        <div><label>قیمت ورود (خالی = قیمت فعلی)</label><input id="deriv-entry" placeholder="اختیاری"></div>
+        <div style="grid-column:1/-1"><button class="btn-ghost" id="deriv-run" style="width:100%;border-color:var(--accent);color:var(--accent)">🧮 محاسبهٔ ریسک لیکویید</button></div>
+      </div>
+      <div id="deriv-result"></div>
+      <ul id="deriv-notes"></ul>
+      <p id="deriv-disclaimer" style="font-size:11.5px;color:#64748b"></p>
     </div>
     <p id="disclaimer"></p>
   </section>
@@ -824,6 +851,43 @@ qs("#live-confirm-input").addEventListener("input", () => {
   qs("#live-submit-btn").disabled = qs("#live-confirm-input").value.trim() !== "تایید";
 });
 qs("#live-confirm-input").addEventListener("keydown", e => { if(e.key === "Enter") submitLive(); });
+
+// ---------------- تحلیل ریسک تعهدی (فقط‌خواندنی) ----------------
+(function initDeriv(){
+  const sel = qs("#deriv-leverage");
+  sel.innerHTML = [2,3,5,10,25,50,75,100,125,150].map(l => `<option value="${l}" ${l===10?"selected":""}>${l}x</option>`).join("");
+})();
+
+async function runDerivRisk(){
+  const body = {
+    side: qs("#deriv-side").value,
+    leverage: Number(qs("#deriv-leverage").value),
+  };
+  const sym = qs("#deriv-symbol").value.trim().toUpperCase();
+  const entry = qs("#deriv-entry").value.trim();
+  const url = `/api/derivatives/risk/${encodeURIComponent(sym)}?side=${body.side}&leverage=${body.leverage}` + (entry ? `&entry=${encodeURIComponent(entry)}` : "");
+  try{
+    const data = await api(url);
+    const riskCls = {بحرانی:"down", بسیار:"down", بالا:"flat", متوسط:"flat", کم:"up"}[data.riskClass.split(" ")[0]] || "flat";
+    qs("#deriv-result").innerHTML = `<table><tbody>
+      <tr style="cursor:default"><td>نماد / جهت / اهرم</td><td class="num"><b>${esc(data.symbol)}</b> · ${data.side === "long" ? "لانگ" : "شورت"} · <b>${data.leverage}x</b></td></tr>
+      <tr style="cursor:default"><td>قیمت ورود / قیمت فعلی</td><td class="num">${fmt(data.entryPrice)} / ${fmt(data.lastPrice)}</td></tr>
+      <tr style="cursor:default"><td>قیمت لیکویید (نظری)</td><td class="num down"><b>${fmt(data.liquidationPriceTheoretical)}</b></td></tr>
+      <tr style="cursor:default"><td>فاصلهٔ تا لیکویید</td><td class="num"><b>${fmt(data.liquidationDistancePct)}٪</b> از قیمت ورود</td></tr>
+      <tr style="cursor:default"><td>ATR14 (${esc(data.interval)})</td><td class="num">${fmt(data.atr14)} ${data.atrPct != null ? `(${fmt(data.atrPct)}٪)` : ""}</td></tr>
+      <tr style="cursor:default"><td>فاصلهٔ لیکویید نسبت به نوسان معمول</td><td class="num">${data.liqDistanceToAtr != null ? fmt(data.liqDistanceToAtr) + " برابر ATR" : "—"}</td></tr>
+      <tr style="cursor:default"><td>طبقهٔ ریسک</td><td><span class="risk-class ${riskCls}">${esc(data.riskClass)}</span></td></tr>
+    </tbody></table>`;
+    qs("#deriv-notes").innerHTML = (data.facts && data.facts.note ? `<li>${esc(data.facts.note)}</li>` : "") +
+      (data.facts && data.facts.sources ? `<li class="muted" style="font-size:11px">منابع: ${esc(data.facts.sources.join(" · "))}</li>` : "");
+    qs("#deriv-disclaimer").textContent = data.disclaimer || "";
+  }catch(e){
+    qs("#deriv-result").innerHTML = `<div class="muted" style="font-size:12.5px">خطا: ${esc(e.message)}</div>`;
+    qs("#deriv-notes").innerHTML = ""; qs("#deriv-disclaimer").textContent = "";
+  }
+}
+qs("#deriv-run").addEventListener("click", runDerivRisk);
+qs("#deriv-symbol").addEventListener("keydown", e => { if(e.key === "Enter") runDerivRisk(); });
 document.querySelectorAll(".side-btn").forEach(btn => btn.onclick = () => {
   document.querySelectorAll(".side-btn").forEach(x => x.classList.remove("active"));
   btn.classList.add("active");

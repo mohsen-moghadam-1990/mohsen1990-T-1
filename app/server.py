@@ -23,6 +23,7 @@ from .client import INTERVALS, OkexClient
 from .common import InvalidSymbolError, OkexError, normalize_symbol
 from .config import get_settings
 from .demo import DemoProvider
+from .derivatives import PLATFORM_FACTS, analyze_leverage_risk
 from .keys import KEY_EXCHANGE_API, KEY_EXCHANGE_SECRET, KEY_LLM, RuntimeKeyStore
 from .live import CONFIRM_WORD, LiveOrderRejected, LiveOrderService
 from .llm.client import LLMClient, LLMError, MockLLMClient, OpenAICompatibleClient
@@ -567,3 +568,35 @@ def api_live_orders(
     except (TradeError, LiveOrderRejected) as exc:
         status = 400 if isinstance(exc, LiveOrderRejected) else 502
         raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+# ---------------- تحلیل ریسک بازار تعهدی — فقط‌خواندنی ----------------
+
+
+@app.get("/api/derivatives/status")
+def api_derivatives_status() -> dict[str, Any]:
+    """حقایق تأییدشدهٔ بازار تعهدی + وضعیت API (فقط‌خواندنی؛ سفارش تعهدی از طریق API غیرفعال است)."""
+    return PLATFORM_FACTS
+
+
+@app.get("/api/derivatives/risk/{symbol}")
+def api_derivatives_risk(
+    symbol: str,
+    side: str = Query("long"),
+    leverage: int = Query(10, ge=1, le=150),
+    entry: str | None = Query(None),
+    interval: str = Query("1h"),
+    provider: MarketProvider = Depends(get_provider),
+) -> dict[str, Any]:
+    """تحلیل ریسک اهرم/لیکویید بر اساس قیمت و کندل واقعی اسپات — هیچ سفارشی ساخته نمی‌شود."""
+    if interval not in INTERVALS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"بازهٔ نامعتبر «{interval}»؛ بازه‌های مجاز: {', '.join(INTERVALS)}",
+        )
+    try:
+        return analyze_leverage_risk(provider, symbol, side, leverage, entry, interval)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OkexError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

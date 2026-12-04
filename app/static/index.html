@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل بازار اوکی‌اکسچنج — فقط‌خواندنی</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#111a2e; --panel2:#0e1626; --line:#1f2b44;
+  --txt:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --up:#22c55e; --down:#ef4444; --warn:#f59e0b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--panel)}
+.badge.live{color:var(--up);border-color:rgba(34,197,94,.4)}
+.badge.demo{color:var(--warn);border-color:rgba(245,158,11,.5)}
+.badge.ro{color:var(--accent)}
+#demo-banner{background:rgba(245,158,11,.12);color:var(--warn);padding:10px 18px;border-bottom:1px solid rgba(245,158,11,.35);font-size:13px}
+main{display:grid;grid-template-columns:minmax(340px,5fr) 7fr;gap:14px;padding:14px}
+@media(max-width:940px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.panel h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600}
+.toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+input#search{flex:1;min-width:140px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;cursor:pointer;font-family:inherit;font-size:12px}
+.chip.active{color:var(--accent);border-color:rgba(56,189,248,.5)}
+table{width:100%;border-collapse:collapse}
+th{color:var(--muted);font-size:11px;font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid rgba(31,43,68,.6);text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(56,189,248,.06)}
+tbody tr.sel{background:rgba(56,189,248,.12)}
+td.sym{font-weight:600;letter-spacing:.3px}
+td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--muted)}
+.muted{color:var(--muted)}
+#detail-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+#detail-symbol{font-size:20px;font-weight:700}
+#detail-price{font-size:26px;font-weight:700;direction:ltr}
+#detail-chg{font-size:14px;direction:ltr}
+.chiprow{display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap}
+#chart{width:100%;height:260px;display:block}
+#indicators{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card .t{font-size:11px;color:var(--muted);margin-bottom:6px}
+.card .v{font-size:16px;font-weight:700;direction:ltr;text-align:left}
+.rsi-bar{height:6px;background:#1f2b44;border-radius:4px;margin-top:8px;overflow:hidden}
+.rsi-fill{height:100%;background:linear-gradient(90deg,var(--down),var(--accent),var(--up))}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+#notes{margin:6px 0 4px;padding-inline-start:18px;color:var(--muted);font-size:12.5px}
+#notes li{margin-bottom:4px}
+#disclaimer{color:#64748b;font-size:11px;margin-top:10px}
+#detail-error,#market-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:12.5px}
+footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 تحلیل بازار اوکی‌اکسچنج</h1>
+  <div class="badges">
+    <span class="badge ro" id="ro-badge">فقط‌خواندنی · بدون کلید API</span>
+    <span class="badge demo" id="mode-badge">در حال اتصال…</span>
+  </div>
+</header>
+<div id="demo-banner" hidden>⚠️ <b>حالت نمایشی:</b> در این محیط دسترسی به sapi.ok-ex.io ممکن نیست؛ همهٔ داده‌ها ساختگی‌اند و فقط برای پیش‌نمایش رابط کاربری. روی سیستم خودتان بدون OKEX_DEMO اجرا کنید تا دادهٔ واقعی ببینید.</div>
+<main>
+  <section class="panel">
+    <h2>بازارها</h2>
+    <div id="market-error"></div>
+    <div class="toolbar">
+      <input id="search" placeholder="جستجوی نماد… مثلاً BTC">
+      <button class="chip active" data-quote="">همه</button>
+      <button class="chip" data-quote="USDT">USDT</button>
+      <button class="chip" data-quote="IRT">IRT</button>
+    </div>
+    <table>
+      <thead><tr><th>نماد</th><th>آخرین</th><th>۲۴ساعت</th><th>سقف</th><th>کف</th><th>حجم</th></tr></thead>
+      <tbody id="ticker-body"><tr><td colspan="6" class="muted">در حال بارگیری…</td></tr></tbody>
+    </table>
+    <p class="muted" style="font-size:11px;margin:10px 0 0">به‌روزرسانی خودکار هر ۱۵ ثانیه · برای تحلیل روی یک نماد کلیک کنید</p>
+  </section>
+  <section class="panel" id="detail-panel" hidden>
+    <div id="detail-error"></div>
+    <div id="detail-head">
+      <span id="detail-symbol">—</span>
+      <span id="detail-price">—</span>
+      <span id="detail-chg" class="flat">—</span>
+      <span class="muted" id="detail-vol"></span>
+    </div>
+    <div class="chiprow" id="intervals"></div>
+    <canvas id="chart"></canvas>
+    <div id="indicators"></div>
+    <ul id="notes"></ul>
+    <div class="cols">
+      <div class="panel" style="background:var(--panel2)">
+        <h2>دفتر سفارش (۱۰ سطح)</h2>
+        <table><tbody id="book-body"></tbody></table>
+      </div>
+      <div class="panel" style="background:var(--panel2)">
+        <h2>معاملات اخیر</h2>
+        <table><tbody id="trades-body"></tbody></table>
+      </div>
+    </div>
+    <p id="disclaimer"></p>
+  </section>
+</main>
+<footer>مرحلهٔ ۱ — اتصال فقط‌خواندنی · API عمومی: sapi.ok-ex.io · بدون کلید، بدون سفارش · مستندات: docs.ok-ex.io</footer>
+<script>
+"use strict";
+const qs = (s) => document.querySelector(s);
+const state = { meta: null, tickers: [], quote: "", selected: null, interval: "1h", lastCandles: null };
+
+function esc(s){return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+async function api(path){
+  const res = await fetch(path);
+  if(!res.ok){
+    let msg = res.status + " " + res.statusText;
+    try{ const j = await res.json(); if(j && j.detail) msg = j.detail; }catch(_){}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+function fmt(v){
+  const n = Number(v);
+  if(v === null || v === undefined || v === "" || !isFinite(n)) return "—";
+  const a = Math.abs(n);
+  const d = a >= 1000 ? 1 : a >= 1 ? 3 : a >= 0.01 ? 5 : 8;
+  return n.toLocaleString("fa-IR", {maximumFractionDigits: d});
+}
+function fmtPct(v){
+  const n = Number(v);
+  if(!isFinite(n)) return "—";
+  return (n >= 0 ? "+" : "") + n.toLocaleString("fa-IR", {maximumFractionDigits: 2}) + "٪";
+}
+function chgClass(v){ const n = Number(v); return n > 0 ? "up" : n < 0 ? "down" : "flat"; }
+function fmtClock(t){
+  return new Intl.DateTimeFormat("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit", timeZone:"Asia/Tehran"}).format(new Date(Number(t)));
+}
+
+function applyMeta(){
+  const m = state.meta || {};
+  const b = qs("#mode-badge");
+  if(m.demo){ b.textContent = "حالت نمایشی (دادهٔ ساختگی)"; b.className = "badge demo"; qs("#demo-banner").hidden = false; }
+  else { b.textContent = "متصل به " + (m.base_url || "sapi.ok-ex.io"); b.className = "badge live"; qs("#demo-banner").hidden = true; }
+}
+
+async function loadTickers(){
+  try{
+    const data = await api("/api/tickers");
+    state.tickers = data.tickers || [];
+    qs("#market-error").style.display = "none";
+    renderTickers();
+    if(!state.selected && state.tickers.length) select(state.tickers[0].symbol);
+  }catch(err){
+    const el = qs("#market-error"); el.style.display = "block"; el.textContent = "خطا در دریافت بازار: " + err.message;
+  }
+}
+
+function renderTickers(){
+  const f = qs("#search").value.trim().toUpperCase();
+  const rows = state.tickers.filter(r => (!f || r.symbol.includes(f)) && (!state.quote || r.symbol.endsWith("-" + state.quote)));
+  qs("#ticker-body").innerHTML = rows.map(r => `
+    <tr data-symbol="${esc(r.symbol)}" class="${r.symbol === state.selected ? "sel" : ""}">
+      <td class="sym">${esc(r.symbol)}</td>
+      <td class="num">${fmt(r.lastPrice)}</td>
+      <td class="num ${chgClass(r.priceChangePercent)}">${fmtPct(r.priceChangePercent)}</td>
+      <td class="num">${fmt(r.highPrice)}</td>
+      <td class="num">${fmt(r.lowPrice)}</td>
+      <td class="num">${fmt(r.quoteVolume)}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">نمادی یافت نشد</td></tr>`;
+  qs("#ticker-body").querySelectorAll("tr[data-symbol]").forEach(tr => tr.onclick = () => select(tr.dataset.symbol));
+}
+
+function select(sym){
+  state.selected = sym;
+  state.lastCandles = null;
+  qs("#detail-panel").hidden = false;
+  renderTickers();
+  loadDetail();
+}
+
+function renderIntervals(){
+  qs("#intervals").innerHTML = ["1m","5m","15m","1h","4h","1d"].map(i =>
+    `<button class="chip ${i === state.interval ? "active" : ""}" data-i="${i}">${i}</button>`).join("");
+  qs("#intervals").querySelectorAll("button").forEach(b => b.onclick = () => { state.interval = b.dataset.i; renderIntervals(); loadDetail(); });
+}
+
+async function loadDetail(){
+  const sym = state.selected;
+  if(!sym) return;
+  const [a, c, b, t] = await Promise.allSettled([
+    api(`/api/analysis/${sym}?interval=${state.interval}`),
+    api(`/api/candles/${sym}?interval=${state.interval}&limit=180`),
+    api(`/api/book/${sym}?limit=20`),
+    api(`/api/trades/${sym}?limit=15`),
+  ]);
+  if(state.selected !== sym) return;
+  const errEl = qs("#detail-error");
+  if(a.status === "fulfilled"){ errEl.style.display = "none"; renderAnalysis(a.value); }
+  else { errEl.style.display = "block"; errEl.textContent = "خطا در تحلیل: " + (a.reason && a.reason.message); }
+  if(c.status === "fulfilled"){ state.lastCandles = c.value.candles || []; drawChart(qs("#chart"), state.lastCandles); }
+  if(b.status === "fulfilled") renderBook(b.value);
+  if(t.status === "fulfilled") renderTrades(t.value.trades || []);
+}
+
+function renderAnalysis(a){
+  qs("#detail-symbol").textContent = a.symbol;
+  qs("#detail-price").textContent = fmt(a.lastPrice);
+  const chg = qs("#detail-chg");
+  chg.textContent = fmtPct(a.change24hPct) + " (۲۴ساعت)";
+  chg.className = chgClass(a.change24hPct);
+  qs("#detail-vol").textContent = "حجم ۲۴ساعت: " + fmt(a.quoteVolume24h);
+  const rsi = a.rsi14;
+  const rsiColor = rsi == null ? "flat" : rsi >= 70 ? "down" : rsi <= 30 ? "up" : "flat";
+  qs("#indicators").innerHTML = `
+    <div class="card"><div class="t">RSI ۱۴ (${esc(a.interval)})</div><div class="v ${rsiColor}">${fmt(rsi)}</div>
+      <div class="rsi-bar"><div class="rsi-fill" style="width:${Math.max(0, Math.min(100, Number(rsi) || 0))}%"></div></div></div>
+    <div class="card"><div class="t">SMA ۲۰</div><div class="v">${fmt(a.sma20)}</div></div>
+    <div class="card"><div class="t">SMA ۵۰</div><div class="v">${fmt(a.sma50)}</div></div>
+    <div class="card"><div class="t">اسپرد</div><div class="v">${fmt(a.book && a.book.spreadPct)}٪</div></div>
+    <div class="card"><div class="t">فشار خرید</div><div class="v">${fmt(a.book && a.book.bidAskImbalancePct)}٪</div></div>
+    <div class="card"><div class="t">سقف/کف ۲۴ساعت</div><div class="v" style="font-size:13px">${fmt(a.high24h)} / ${fmt(a.low24h)}</div></div>`;
+  qs("#notes").innerHTML = (a.notes || []).map(n => `<li>${esc(n)}</li>`).join("") || `<li class="muted">نکته‌ای ثبت نشد</li>`;
+  qs("#disclaimer").textContent = a.disclaimer || "";
+}
+
+function renderBook(book){
+  const bids = (book.bids || []).slice(0, 10);
+  const asks = (book.asks || []).slice(0, 10).reverse();
+  const maxQ = Math.max(1e-12, ...bids.concat(asks).map(l => Number(l.q) || 0));
+  const row = (l, cls) => `
+    <tr class="${cls}" style="cursor:default">
+      <td class="num" style="width:34%">${fmt(l.p)}</td>
+      <td class="num" style="width:26%">${fmt(l.q)}</td>
+      <td><div style="height:14px;border-radius:4px;background:${cls === "up" ? "rgba(34,197,94,.18)" : "rgba(239,68,68,.18)"};width:${Math.max(3, (Number(l.q) / maxQ) * 100)}%"></div></td>
+    </tr>`;
+  const spread = (book.asks && book.asks[0] && book.bids && book.bids[0]) ? Number(book.asks[0].p) - Number(book.bids[0].p) : null;
+  qs("#book-body").innerHTML =
+    asks.map(l => row(l, "down")).join("") +
+    `<tr style="cursor:default"><td colspan="3" class="muted" style="text-align:center;font-size:11px">اسپرد: ${fmt(spread)}</td></tr>` +
+    bids.map(l => row(l, "up")).join("");
+}
+
+function renderTrades(trades){
+  qs("#trades-body").innerHTML = trades.map(t => `
+    <tr style="cursor:default">
+      <td class="num ${t.isBuyerMaker ? "down" : "up"}">${fmt(t.price)}</td>
+      <td class="num">${fmt(t.qty)}</td>
+      <td class="muted" style="font-size:11px">${fmtClock(t.time)}</td>
+    </tr>`).join("") || `<tr style="cursor:default"><td colspan="3" class="muted">معامله‌ای نیست</td></tr>`;
+}
+
+function drawChart(canvas, candles){
+  if(!canvas || !candles || !candles.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const closes = candles.map(c => Number(c.c));
+  const min = Math.min(...closes), max = Math.max(...closes);
+  const pad = {t: 14, r: 62, b: 24, l: 12};
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const X = i => pad.l + (candles.length === 1 ? iw / 2 : i * iw / (candles.length - 1));
+  const Y = v => pad.t + ih - ((v - min) / ((max - min) || 1)) * ih;
+  ctx.strokeStyle = "rgba(148,163,184,.14)"; ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif";
+  for(let g = 0; g <= 3; g++){
+    const gy = pad.t + ih * g / 3;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + iw, gy); ctx.stroke();
+    ctx.fillText(fmt(max - (max - min) * g / 3), pad.l + iw + 8, gy + 4);
+  }
+  const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
+  grad.addColorStop(0, "rgba(56,189,248,.28)"); grad.addColorStop(1, "rgba(56,189,248,0)");
+  ctx.beginPath();
+  closes.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(0), Y(v)));
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.lineTo(X(closes.length - 1), pad.t + ih); ctx.lineTo(X(0), pad.t + ih); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  const lp = closes[closes.length - 1];
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(250,204,21,.85)";
+  ctx.beginPath(); ctx.moveTo(pad.l, Y(lp)); ctx.lineTo(pad.l + iw, Y(lp)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#facc15";
+  ctx.fillText(fmt(lp), pad.l + iw + 8, Math.max(12, Y(lp) - 6));
+  ctx.fillStyle = "#64748b";
+  [0, Math.floor((candles.length - 1) / 2), candles.length - 1].forEach(i => {
+    const d = new Date(Number(candles[i].t));
+    const opt = state.interval === "1d" ? {month: "2-digit", day: "2-digit"} : {hour: "2-digit", minute: "2-digit"};
+    ctx.fillText(new Intl.DateTimeFormat("fa-IR", Object.assign({}, opt, {timeZone: "Asia/Tehran"})).format(d), Math.min(X(i), w - 40), h - 6);
+  });
+}
+
+qs("#search").addEventListener("input", renderTickers);
+document.querySelectorAll(".chip[data-quote]").forEach(ch => ch.onclick = () => {
+  document.querySelectorAll(".chip[data-quote]").forEach(x => x.classList.remove("active"));
+  ch.classList.add("active");
+  state.quote = ch.dataset.quote;
+  renderTickers();
+});
+window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandles));
+
+(async function boot(){
+  renderIntervals();
+  try{ state.meta = await api("/api/meta"); }catch(_){}
+  applyMeta();
+  await loadTickers();
+  setInterval(loadTickers, 15000);
+  setInterval(() => { if(state.selected) loadDetail(); }, 7000);
+})();
+</script>
+</body>
+</html>

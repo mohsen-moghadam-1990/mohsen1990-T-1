@@ -1,0 +1,14 @@
+# پایتون
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# محیط و کلیدها — هرگز کلید API کامیت نشود
+.env
+.env.*
+*.key
+
+# متفرقه
+.DS_Store

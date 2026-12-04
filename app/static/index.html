@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل بازار اوکی‌اکسچنج — فقط‌خواندنی</title>
+<style>
+:root{
+  --bg:#0b1220; --panel:#111a2e; --panel2:#0e1626; --line:#1f2b44;
+  --txt:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --up:#22c55e; --down:#ef4444; --warn:#f59e0b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--panel)}
+.badge.live{color:var(--up);border-color:rgba(34,197,94,.4)}
+.badge.demo{color:var(--warn);border-color:rgba(245,158,11,.5)}
+.badge.ro{color:var(--accent)}
+#demo-banner{background:rgba(245,158,11,.12);color:var(--warn);padding:10px 18px;border-bottom:1px solid rgba(245,158,11,.35);font-size:13px}
+main{display:grid;grid-template-columns:minmax(340px,5fr) 7fr;gap:14px;padding:14px}
+@media(max-width:940px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.panel h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600}
+.toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+input#search{flex:1;min-width:140px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 12px;cursor:pointer;font-family:inherit;font-size:12px}
+.chip.active{color:var(--accent);border-color:rgba(56,189,248,.5)}
+table{width:100%;border-collapse:collapse}
+th{color:var(--muted);font-size:11px;font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid rgba(31,43,68,.6);text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(56,189,248,.06)}
+tbody tr.sel{background:rgba(56,189,248,.12)}
+td.sym{font-weight:600;letter-spacing:.3px}
+td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--muted)}
+.muted{color:var(--muted)}
+#detail-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+#detail-symbol{font-size:20px;font-weight:700}
+#detail-price{font-size:26px;font-weight:700;direction:ltr}
+#detail-chg{font-size:14px;direction:ltr}
+.chiprow{display:flex;gap:6px;margin:8px 0 12px;flex-wrap:wrap}
+#chart{width:100%;height:260px;display:block}
+#indicators{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card .t{font-size:11px;color:var(--muted);margin-bottom:6px}
+.card .v{font-size:16px;font-weight:700;direction:ltr;text-align:left}
+.rsi-bar{height:6px;background:#1f2b44;border-radius:4px;margin-top:8px;overflow:hidden}
+.rsi-fill{height:100%;background:linear-gradient(90deg,var(--down),var(--accent),var(--up))}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+#notes{margin:6px 0 4px;padding-inline-start:18px;color:var(--muted);font-size:12.5px}
+#notes li{margin-bottom:4px}
+#disclaimer{color:#64748b;font-size:11px;margin-top:10px}
+#detail-error,#market-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:12.5px}
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0}
+.sig{display:inline-block;margin:2px 4px;padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-size:11.5px}
+.md-report{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px;line-height:1.9;font-size:13.5px;overflow-x:auto}
+.md-report h1{font-size:17px;color:var(--accent);margin:14px 0 8px}
+.md-report h2{font-size:15px;color:var(--accent);margin:14px 0 6px}
+.md-report h3{font-size:13.5px;margin:10px 0 4px}
+.md-report table{margin:8px 0}
+.md-report th,.md-report td{border:1px solid var(--line);padding:5px 8px;font-size:12.5px}
+.md-report blockquote{border-inline-start:3px solid var(--warn);margin:8px 0;padding:4px 12px;color:var(--warn);font-size:12.5px}
+.md-report code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;direction:ltr;display:inline-block}
+#deep-btn{font-size:13px;padding:8px 16px}
+#deep-btn:disabled{opacity:.5;cursor:not-allowed}
+#deep-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:12.5px}
+#deep-progress{margin-top:8px}
+#deep-report{margin-top:6px}
+.paper-banner{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4);color:#86efac;padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+.paper-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+@media(max-width:760px){.paper-grid{grid-template-columns:1fr}}
+.paper-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.paper-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.paper-form input,.paper-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+.side-btns{display:flex;gap:6px}
+.side-btn{flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-family:inherit;font-size:13px}
+.side-btn.buy.active{background:rgba(34,197,94,.15);border-color:var(--up);color:var(--up)}
+.side-btn.sell.active{background:rgba(239,68,68,.15);border-color:var(--down);color:var(--down)}
+#paper-submit{grid-column:1/-1;padding:10px;border-radius:8px;border:1px solid var(--accent);background:rgba(56,189,248,.12);color:var(--accent);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:600}
+#paper-submit:disabled{opacity:.5;cursor:not-allowed}
+.bal-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.bal-chip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px}
+.bal-chip b{font-size:14px;direction:ltr;display:inline-block}
+#paper-holdings table{font-size:12px}
+#paper-msg{display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12.5px}
+#paper-msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:#86efac}
+#paper-msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.status-pill{padding:2px 8px;border-radius:999px;font-size:10.5px;border:1px solid var(--line)}
+.status-pill.OPEN{color:var(--accent);border-color:rgba(56,189,248,.5)}
+.status-pill.FILLED{color:var(--up);border-color:rgba(34,197,94,.5)}
+.status-pill.CANCELED,.status-pill.REJECTED{color:var(--down);border-color:rgba(239,68,68,.5)}
+.paper-cancel{background:none;border:1px solid rgba(239,68,68,.4);color:var(--down);border-radius:6px;padding:2px 8px;cursor:pointer;font-family:inherit;font-size:11px}
+#paper-reset{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 10px;cursor:pointer;font-family:inherit;font-size:11.5px;margin-top:8px}
+.tools-panel{background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.35)}
+.keys-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+@media(max-width:760px){.keys-grid{grid-template-columns:1fr}}
+.key-field label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.key-field input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:12.5px;direction:ltr;text-align:left}
+.key-status{font-size:11.5px;color:var(--muted);margin-top:4px}
+.key-actions{display:flex;gap:8px;margin:8px 0}
+.btn-ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:12px}
+.btn-ghost.danger{border-color:rgba(239,68,68,.4);color:var(--down)}
+.live-banner{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);color:#fca5a5;padding:10px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#live-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg);border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:12px;margin-top:10px}
+#live-form input,#live-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#live-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#live-preview{display:none;background:var(--bg);border:1px solid var(--warn);border-radius:10px;padding:12px;margin-top:10px;font-size:12.5px}
+#live-confirm-input{background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;width:200px}
+.btn-live{background:rgba(239,68,68,.15);border:1px solid var(--down);color:var(--down);border-radius:8px;padding:10px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700}
+.btn-live:disabled{opacity:.45;cursor:not-allowed}
+#live-msg{display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12.5px}
+#live-msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:#86efac}
+#live-msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.live-table{margin-top:10px}
+#deriv-panel{background:var(--panel2)}
+#deriv-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.4);color:var(--warn);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#deriv-form{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:760px){#deriv-form{grid-template-columns:1fr 1fr}}
+#deriv-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#deriv-form input,#deriv-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#deriv-result table{font-size:12.5px}
+.risk-class{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;display:inline-block}
+.risk-بحرانی,.risk-بسیار{background:rgba(239,68,68,.18);color:var(--down)}
+.risk-بالا{background:rgba(245,158,11,.18);color:var(--warn)}
+.risk-متوسط{background:rgba(56,189,248,.15);color:var(--accent)}
+.risk-کم{background:rgba(34,197,94,.15);color:var(--up)}
+#deriv-notes{font-size:12.5px;color:var(--muted);margin-top:8px;padding-inline-start:18px}
+footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
+#alert-panel{background:var(--panel2)}
+#alert-banner{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.35);color:var(--up);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#alert-form{display:grid;grid-template-columns:1.2fr 1.4fr .8fr .8fr .8fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:900px){#alert-form{grid-template-columns:1fr 1fr}}
+#alert-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#alert-form input,#alert-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#alert-rules table,#alert-events table{font-size:12.5px}
+.alert-level{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;display:inline-block}
+.alert-info{background:rgba(56,189,248,.15);color:var(--accent)}
+.alert-warn{background:rgba(245,158,11,.18);color:var(--warn)}
+.alert-error{background:rgba(239,68,68,.18);color:var(--down)}
+#alert-actions{display:flex;gap:8px;margin-bottom:10px}
+#kpi-panel{background:linear-gradient(135deg,rgba(56,189,248,.08),rgba(34,197,94,.06));border:1px solid rgba(56,189,248,.35)}
+#kpi-gate{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+@media(max-width:760px){#kpi-gate{grid-template-columns:1fr}}
+#kpi-gate label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#kpi-gate input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#kpi-summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kpi-chip{background:var(--bg);border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700}
+#strat-panel{background:var(--panel2)}
+#strat-banner{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);color:var(--accent);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#strat-form{display:grid;grid-template-columns:1fr .8fr .8fr .8fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:900px){#strat-form{grid-template-columns:1fr 1fr}}
+#strat-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#strat-form input,#strat-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#strat-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#strat-result table{font-size:12.5px}
+.strat-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:12px;margin-top:6px}
+#auth-panel{background:linear-gradient(135deg,rgba(239,68,68,.06),rgba(245,158,11,.06));border:1px solid rgba(239,68,68,.35)}
+#auth-form{display:grid;grid-template-columns:1.2fr .8fr auto;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+@media(max-width:760px){#auth-form{grid-template-columns:1fr}}
+#auth-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#auth-form input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#auth-badge{cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 تحلیل بازار اوکی‌اکسچنج</h1>
+  <div class="badges">
+    <span class="badge ro" id="ro-badge">فقط‌خواندنی · بدون کلید API</span>
+    <span class="badge demo" id="mode-badge">در حال اتصال…</span>
+    <span class="badge" id="auth-badge" hidden>🔐 ورود</span>
+  </div>
+</header>
+<div id="demo-banner" hidden>⚠️ <b>حالت نمایشی:</b> در این محیط دسترسی به sapi.ok-ex.io ممکن نیست؛ همهٔ داده‌ها ساختگی‌اند و فقط برای پیش‌نمایش رابط کاربری. روی سیستم خودتان بدون OKEX_DEMO اجرا کنید تا دادهٔ واقعی ببینید.</div>
+<main>
+  <section class="panel" id="auth-panel" hidden>
+    <h2>🔐 ورود به داشبورد</h2>
+    <div id="auth-msg" class="muted" style="font-size:12.5px;margin-bottom:8px"></div>
+    <div id="auth-form">
+      <div><label id="auth-pass-label">رمز داشبورد</label><input id="auth-pass" type="password" autocomplete="current-password"></div>
+      <div id="auth-code-wrap" hidden><label>کد دومرحله‌ای (TOTP)</label><input id="auth-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+      <div style="display:flex;align-items:flex-end;gap:8px"><button class="btn-ghost" id="auth-submit" style="border-color:var(--accent);color:var(--accent)">ورود</button></div>
+    </div>
+    <p class="muted" style="font-size:11px;margin:8px 0 0">برای حالت سخت‌گیرانه از ابتدا متغیر محیطی OKEX_DASHBOARD_PASSWORD را تنظیم کنید؛ CLI: python tools/setup_auth.py set-password</p>
+  </section>
+
+  <section class="panel" id="kpi-panel" style="margin-top:12px">
+    <h2>🎯 شروع استراتژی — ابتدا هر دو KPI خود را وارد کنید</h2>
+    <div id="kpi-gate">
+      <div><label>۱) سود هدف — Take Profit (٪)</label><input id="kpi-tp" placeholder="مثلاً 2.5"></div>
+      <div><label>۲) حداکثر ضرر مجاز — Stop Loss (٪)</label><input id="kpi-sl" placeholder="مثلاً 1"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn-ghost" id="kpi-save" style="width:100%;border-color:var(--accent);color:var(--accent)">✅ ذخیره و شروع</button></div>
+    </div>
+    <div id="kpi-summary" hidden>
+      <span class="kpi-chip" id="kpi-chip-tp">—</span>
+      <span class="kpi-chip" id="kpi-chip-sl">—</span>
+      <button class="chip" id="kpi-edit">ویرایش</button>
+      <button class="chip" id="kpi-reset">بازنشانی</button>
+      <span class="muted" style="font-size:11.5px">این دو مقدار به مکانیزم واقعی صرافی (حد سود/حد ضرر و سفارش توقف) نگاشت می‌شوند.</span>
+    </div>
+    <p class="muted" style="font-size:11.5px;margin:10px 0 0">دستیار بر اساس همین دو شاخص پیشنهاد ورود/خروج می‌سازد؛ مقادیر را خودِ شما تعیین می‌کنید و هر وقت خواستید می‌توانید تغییر دهید.</p>
+  </section>
+  <section class="panel" id="strat-panel" style="margin-top:12px">
+    <h2>🤝 دستیار معاملهٔ برخط — بر اساس استراتژی شما (فقط با تأیید شما)</h2>
+    <div id="strat-banner">🧭 دستیار فقط <b>پیشنهاد</b> می‌سازد (ورود، حد سود، حد ضرر، نسبت پاداش/ریسک و هشدارها). ورود در <b>شبیه‌سازی</b> بی‌درنگ اجرا می‌شود؛ برای سفارش واقعی، پیشنهاد به فرم مرحلهٔ ۴ منتقل می‌شود و ثبت نهایی فقط با واژهٔ دقیق «تایید» خودتان انجام می‌گیرد — دستیار هرگز سفارش واقعی نمی‌زند.</div>
+    <div id="strat-form">
+      <div><label>نماد</label><input id="strat-symbol" value="BTC-USDT"></div>
+      <div><label>بازه</label><select id="strat-interval"><option>1m</option><option>5m</option><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option></select></div>
+      <div><label>جهت (خالی = خودکار EMA21/EMA50)</label><select id="strat-side"><option value="">خودکار</option><option value="long">خرید (لانگ)</option><option value="short">فروش (شورت)</option></select></div>
+      <div><label>بودجهٔ USDT (خالی = ۱۰٪ موجودی مجازی)</label><input id="strat-budget" placeholder="اختیاری"></div>
+    </div>
+    <div id="strat-actions">
+      <button class="btn-ghost" id="strat-build" style="border-color:var(--accent);color:var(--accent)">🎯 ساخت پیشنهاد</button>
+      <button class="btn-ghost" id="strat-paper">🧪 اجرای ورود در شبیه‌سازی</button>
+      <span class="muted" id="strat-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="strat-result"></div>
+    <h3 style="font-size:13.5px;margin:16px 0 6px">👁 پایش خودکار موقعیت‌ها — بر اساس KPIهای شما</h3>
+    <div id="monitor-note" class="muted" style="font-size:11.5px;margin-bottom:8px">هر ورود شبیه‌سازی به‌طور خودکار زیر نظر گرفته می‌شود؛ رسیدن به حد سود (رویداد اطلاع) یا حد ضرر (رویداد هشدار) در همان جریان هشدارها اعلام می‌شود. پایش فقط اعلان می‌دهد — هیچ سفارشی نمی‌سازد.</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="btn-ghost" id="monitor-check">🔍 پایش الان</button>
+      <span class="muted" id="monitor-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="monitor-list"><p class="muted" style="font-size:12.5px">موقعیتی تحت پایش نیست.</p></div>
+  </section>
+  <section class="panel">
+    <h2>بازارها</h2>
+    <div id="market-error"></div>
+    <div class="toolbar">
+      <input id="search" placeholder="جستجوی نماد… مثلاً BTC">
+      <button class="chip active" data-quote="">همه</button>
+      <button class="chip" data-quote="USDT">USDT</button>
+      <button class="chip" data-quote="IRT">IRT</button>
+    </div>
+    <table>
+      <thead><tr><th>نماد</th><th>آخرین</th><th>۲۴ساعت</th><th>سقف</th><th>کف</th><th>حجم</th></tr></thead>
+      <tbody id="ticker-body"><tr><td colspan="6" class="muted">در حال بارگیری…</td></tr></tbody>
+    </table>
+    <p class="muted" style="font-size:11px;margin:10px 0 0">به‌روزرسانی خودکار هر ۱۵ ثانیه · برای تحلیل روی یک نماد کلیک کنید</p>
+  </section>
+  <section class="panel" id="detail-panel" hidden>
+    <div id="detail-error"></div>
+    <div id="detail-head">
+      <span id="detail-symbol">—</span>
+      <span id="detail-price">—</span>
+      <span id="detail-chg" class="flat">—</span>
+      <span class="muted" id="detail-vol"></span>
+    </div>
+    <div class="chiprow" id="intervals"></div>
+    <canvas id="chart"></canvas>
+    <div id="indicators"></div>
+    <ul id="notes"></ul>
+    <div class="cols">
+      <div class="panel" style="background:var(--panel2)">
+        <h2>دفتر سفارش (۱۰ سطح)</h2>
+        <table><tbody id="book-body"></tbody></table>
+      </div>
+      <div class="panel" style="background:var(--panel2)">
+        <h2>معاملات اخیر</h2>
+        <table><tbody id="trades-body"></tbody></table>
+      </div>
+    </div>
+    <div class="panel" style="background:var(--panel2);margin-top:12px">
+      <h2>🤖 تحلیل عمیق با عامل‌های LLM</h2>
+      <div id="llm-status" class="muted" style="font-size:12px;margin-bottom:8px">در حال بررسی وضعیت سرویس LLM…</div>
+      <button id="deep-btn" class="chip" disabled>اجرای تحلیل عمیق (۳ عامل تخصصی + گزارش نهایی)</button>
+      <div id="deep-progress" hidden class="muted">⏳ در حال اجرا… سه عامل روی دادهٔ بازار کار می‌کنند و سپس گزارش جمع‌بندی می‌شود (معمولاً ۳۰ تا ۱۲۰ ثانیه).</div>
+      <div id="deep-error"></div>
+      <div id="deep-report"></div>
+    </div>
+    <div class="panel" style="background:var(--panel2);margin-top:12px" id="paper-panel">
+      <h2>🧪 شبیه‌سازی معامله (Paper Trading)</h2>
+      <div class="paper-banner">🧪 <b>شبیه‌سازی محلی:</b> هیچ سفارش واقعی به صرافی ارسال نمی‌شود؛ پر شدن سفارش‌ها فقط با <b>دادهٔ عمومی زندهٔ بازار</b> (دفتر سفارش/تیکر) شبیه‌سازی می‌شود و محدودیت‌های واقعی هر جفت (تیک قیمت/مقدار، حد ناتینال، انواع سفارش) از صرافی اعمال می‌شود.</div>
+      <div class="bal-chips" id="paper-balances"><span class="muted" style="font-size:12px">در حال بارگیری حساب شبیه‌سازی…</span></div>
+      <div class="paper-grid">
+        <div class="paper-form">
+          <div style="grid-column:1/-1"><label>نماد</label><input id="paper-symbol" value="BTC-USDT"></div>
+          <div style="grid-column:1/-1"><label>جهت</label>
+            <div class="side-btns">
+              <button class="side-btn buy active" data-side="buy">خرید</button>
+              <button class="side-btn sell" data-side="sell">فروش</button>
+            </div>
+          </div>
+          <div><label>نوع سفارش</label>
+            <select id="paper-type">
+              <option value="LIMIT">LIMIT</option>
+              <option value="MARKET">MARKET</option>
+              <option value="STOP_LIMIT">STOP_LIMIT</option>
+              <option value="STOP_MARKET">STOP_MARKET</option>
+            </select>
+          </div>
+          <div><label>مقدار (ارز پایه)</label><input id="paper-qty" placeholder="0.01"></div>
+          <div><label>قیمت لیمیت</label><input id="paper-price" placeholder="فقط برای LIMIT"></div>
+          <div><label>قیمت توقف</label><input id="paper-stop" placeholder="فقط برای STOP_*"></div>
+          <button id="paper-submit">ثبت سفارش شبیه‌سازی</button>
+        </div>
+        <div id="paper-holdings">
+          <table><thead><tr><th>دارایی</th><th>مقدار</th><th>قیمت</th><th>ارزش</th><th>PnL باز</th></tr></thead>
+          <tbody id="paper-holdings-body"><tr style="cursor:default"><td colspan="5" class="muted">—</td></tr></tbody></table>
+          <div id="paper-pnl" class="muted" style="font-size:12px;margin-top:8px"></div>
+        </div>
+      </div>
+      <h2 style="margin-top:6px">سفارش‌های باز</h2>
+      <table><tbody id="paper-open-body"><tr style="cursor:default"><td class="muted">—</td></tr></tbody></table>
+      <h2 style="margin-top:10px">تاریخچهٔ سفارش‌ها</h2>
+      <table><tbody id="paper-history-body"><tr style="cursor:default"><td class="muted">—</td></tr></tbody></table>
+      <div id="paper-msg"></div>
+      <button id="paper-reset">↺ بازنشانی حساب شبیه‌سازی</button>
+    </div>
+    <div class="panel tools-panel" style="margin-top:12px">
+      <h2>🔑 کلیدها و معاملهٔ واقعی (فقط با تأیید دستی)</h2>
+      <div class="live-banner">⛔ <b>هشدار:</b> این بخش سفارش <b>واقعی</b> روی حساب صرافی شما ثبت می‌کند. کلیدها فقط در فایل محلی <span style="direction:ltr">data/keys.json</span> (خارج از مخزن git) ذخیره می‌شوند و فقط به صرافی/OpenRouter فرستاده می‌شوند. هر سفارش نیاز به تأیید دستی صریح دارد.</div>
+      <div id="live-status" class="muted" style="font-size:12px;margin-bottom:8px">در حال بررسی وضعیت…</div>
+      <div class="keys-grid">
+        <div class="key-field"><label>کلید OpenRouter (برای تحلیل LLM)</label><input id="key-llm" type="password" placeholder="sk-or-v1-..."><div class="key-status" id="key-status-llmKey"></div></div>
+        <div class="key-field"><label>کلید API صرافی</label><input id="key-exchange" type="password" placeholder="از ok-ex.io/setting/account/api-key"><div class="key-status" id="key-status-exchangeKey"></div></div>
+        <div class="key-field"><label>رمز (Secret) صرافی</label><input id="key-secret" type="password" placeholder="Secret همان کلید"><div class="key-status" id="key-status-exchangeSecret"></div></div>
+      </div>
+      <div class="key-actions">
+        <button class="btn-ghost" id="keys-save">💾 ذخیرهٔ کلیدها</button>
+        <button class="btn-ghost danger" id="keys-clear">🗑 حذف همهٔ کلیدها از فایل</button>
+        <button class="btn-ghost" id="live-balances-btn">💳 موجودی واقعی</button>
+        <button class="btn-ghost" id="live-orders-btn">📋 سفارش‌های باز</button>
+      </div>
+      <div id="live-data"></div>
+      <div id="live-form" hidden>
+        <div><label>نماد</label><input id="live-symbol" value="BTC-USDT"></div>
+        <div><label>نوع</label>
+          <select id="live-type">
+            <option value="LIMIT">LIMIT</option>
+            <option value="MARKET">MARKET (به‌صورت لیمیت قابل‌اجرا)</option>
+            <option value="STOP_LIMIT">STOP_LIMIT</option>
+            <option value="STOP_MARKET">STOP_MARKET</option>
+          </select>
+        </div>
+        <div><label>جهت</label>
+          <select id="live-side"><option value="buy">خرید</option><option value="sell">فروش</option></select>
+        </div>
+        <div><label>مقدار (ارز پایه)</label><input id="live-qty" placeholder="0.001"></div>
+        <div><label>قیمت لیمیت</label><input id="live-price" placeholder="فقط LIMIT/STOP_LIMIT"></div>
+        <div><label>قیمت توقف</label><input id="live-stop" placeholder="فقط STOP_*"></div>
+        <div style="grid-column:1/-1"><button class="btn-ghost" id="live-preview-btn" style="width:100%">🔍 اعتبارسنجی و پیش‌نمایش سفارش واقعی</button></div>
+      </div>
+      <div id="live-preview">
+        <div id="live-preview-body"></div>
+        <p>برای ثبت نهایی بنویسید: <b style="color:var(--down)">تایید</b></p>
+        <input id="live-confirm-input" placeholder="تایید" autocomplete="off">
+        <button class="btn-live" id="live-submit-btn" disabled>⛔ ثبت نهایی سفارش واقعی</button>
+        <button class="btn-ghost" id="live-cancel-preview">انصراف</button>
+      </div>
+      <div id="live-msg"></div>
+    </div>
+    <div class="panel" id="deriv-panel" style="margin-top:12px">
+      <h2>🧯 تحلیل ریسک بازار تعهدی (فقط‌خواندنی)</h2>
+      <div id="deriv-banner">📌 <b>واقعیت تأییدشده:</b> بازار تعهدی روی وب‌سایت صرافی فعال است (اهرم تا ۱۵۰x، Cross) اما <b>هیچ اندپوینت تعهدی در مستندات REST منتشر نشده</b> و طبق بررسی ما، ثبت سفارش تعهدی با API غیرفعال است. این پنل فقط <b>تحلیل ریسک</b> بر اساس قیمت/کندل واقعی انجام می‌دهد و هرگز سفارش نمی‌سازد.</div>
+      <div id="deriv-form">
+        <div><label>نماد</label><input id="deriv-symbol" value="BTC-USDT"></div>
+        <div><label>جهت موقعیت</label><select id="deriv-side"><option value="long">لانگ (خرید)</option><option value="short">شورت (فروش)</option></select></div>
+        <div><label>اهرم</label><select id="deriv-leverage"></select></div>
+        <div><label>قیمت ورود (خالی = قیمت فعلی)</label><input id="deriv-entry" placeholder="اختیاری"></div>
+        <div style="grid-column:1/-1"><button class="btn-ghost" id="deriv-run" style="width:100%;border-color:var(--accent);color:var(--accent)">🧮 محاسبهٔ ریسک لیکویید</button></div>
+      </div>
+      <div id="deriv-result"></div>
+      <ul id="deriv-notes"></ul>
+      <p id="deriv-disclaimer" style="font-size:11.5px;color:#64748b"></p>
+    </div>
+    <p id="disclaimer"></p>
+  </section>
+  <section class="panel" id="alert-panel" style="margin-top:12px">
+    <h2>🔔 هشدارها و پایش بازار (فقط‌خواندنی)</h2>
+    <div id="alert-banner">✅ <b>الگوی واقعی:</b> سطح‌بندی رویداد و پنجرهٔ حذف تکرار ۵ دقیقه‌ای از نمونهٔ متن‌باز بررسی‌شدهٔ همین ایده (gisoo-trader) گرفته شده و قواعد فقط روی <b>دادهٔ عمومی اسپات</b> سنجیده می‌شوند. هشدار هرگز سفارش نمی‌سازد؛ فقط رویداد محلی ثبت می‌کند. قاعدهٔ یک‌بارمصرف پس از هشدار خودکار غیرفعال می‌شود.</div>
+    <div id="alert-form">
+      <div><label>نماد</label><input id="alert-symbol" value="BTC-USDT"></div>
+      <div><label>نوع هشدار</label><select id="alert-kind"></select></div>
+      <div><label>آستانه</label><input id="alert-threshold" placeholder="مثلاً 100000"></div>
+      <div id="alert-side-wrap"><label>جهت (لیکویید)</label><select id="alert-side"><option value="long">لانگ</option><option value="short">شورت</option></select></div>
+      <div id="alert-lev-wrap"><label>اهرم (لیکویید)</label><select id="alert-leverage"></select></div>
+    </div>
+    <div id="alert-actions">
+      <button class="btn-ghost" id="alert-add" style="border-color:var(--accent);color:var(--accent)">➕ افزودن هشدار</button>
+      <button class="btn-ghost" id="alert-check">🔍 بررسی الان</button>
+      <span class="muted" id="alert-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="alert-rules"><p class="muted" style="font-size:12.5px">قاعده‌ای ثبت نشده است.</p></div>
+    <h3 style="font-size:13.5px;margin:14px 0 6px">رویدادهای اخیر</h3>
+    <div id="alert-events"><p class="muted" style="font-size:12.5px">رویدادی ثبت نشده است.</p></div>
+    <p class="muted" style="font-size:11px;margin:10px 0 0">پایش پس‌زمینه هر دورهٔ تنظیم‌شده (پیش‌فرض ۳۰ ثانیه) اجرا می‌شود؛ رویدادها فقط در فایل محلی data/alerts.json ذخیره می‌شوند.</p>
+  </section>
+</main>
+<footer>نسخهٔ نهایی ۱٫۰٫۰ — مراحل ۱ تا ۱۰ کامل · بازار + تحلیل LLM + شبیه‌سازی + دستیار استراتژی + پایش TP/SL + هشدارها + تعهدی فقط‌خواندنی + قفل داشبورد · سفارش واقعی فقط با تأیید «تایید» · API عمومی: sapi.ok-ex.io</footer>
+<script>
+"use strict";
+const qs = (s) => document.querySelector(s);
+const state = { meta: null, tickers: [], quote: "", selected: null, interval: "1h", lastCandles: null };
+
+function esc(s){return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+async function api(path){
+  const res = await fetch(path);
+  if(!res.ok){
+    let msg = res.status + " " + res.statusText;
+    try{ const j = await res.json(); if(j && j.detail) msg = j.detail; }catch(_){}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+function fmt(v){
+  const n = Number(v);
+  if(v === null || v === undefined || v === "" || !isFinite(n)) return "—";
+  const a = Math.abs(n);
+  const d = a >= 1000 ? 1 : a >= 1 ? 3 : a >= 0.01 ? 5 : 8;
+  return n.toLocaleString("fa-IR", {maximumFractionDigits: d});
+}
+function fmtPct(v){
+  const n = Number(v);
+  if(!isFinite(n)) return "—";
+  return (n >= 0 ? "+" : "") + n.toLocaleString("fa-IR", {maximumFractionDigits: 2}) + "٪";
+}
+function chgClass(v){ const n = Number(v); return n > 0 ? "up" : n < 0 ? "down" : "flat"; }
+function fmtClock(t){
+  return new Intl.DateTimeFormat("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit", timeZone:"Asia/Tehran"}).format(new Date(Number(t)));
+}
+
+function applyMeta(){
+  const m = state.meta || {};
+  const b = qs("#mode-badge");
+  if(m.demo){ b.textContent = "حالت نمایشی (دادهٔ ساختگی)"; b.className = "badge demo"; qs("#demo-banner").hidden = false; }
+  else { b.textContent = "متصل به " + (m.base_url || "sapi.ok-ex.io"); b.className = "badge live"; qs("#demo-banner").hidden = true; }
+}
+
+async function loadTickers(){
+  try{
+    const data = await api("/api/tickers");
+    state.tickers = data.tickers || [];
+    qs("#market-error").style.display = "none";
+    renderTickers();
+    if(!state.selected && state.tickers.length) select(state.tickers[0].symbol);
+  }catch(err){
+    const el = qs("#market-error"); el.style.display = "block"; el.textContent = "خطا در دریافت بازار: " + err.message;
+  }
+}
+
+function renderTickers(){
+  const f = qs("#search").value.trim().toUpperCase();
+  const rows = state.tickers.filter(r => (!f || r.symbol.includes(f)) && (!state.quote || r.symbol.endsWith("-" + state.quote)));
+  qs("#ticker-body").innerHTML = rows.map(r => `
+    <tr data-symbol="${esc(r.symbol)}" class="${r.symbol === state.selected ? "sel" : ""}">
+      <td class="sym">${esc(r.symbol)}</td>
+      <td class="num">${fmt(r.lastPrice)}</td>
+      <td class="num ${chgClass(r.priceChangePercent)}">${fmtPct(r.priceChangePercent)}</td>
+      <td class="num">${fmt(r.highPrice)}</td>
+      <td class="num">${fmt(r.lowPrice)}</td>
+      <td class="num">${fmt(r.quoteVolume)}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">نمادی یافت نشد</td></tr>`;
+  qs("#ticker-body").querySelectorAll("tr[data-symbol]").forEach(tr => tr.onclick = () => select(tr.dataset.symbol));
+}
+
+function select(sym){
+  state.selected = sym;
+  state.lastCandles = null;
+  qs("#detail-panel").hidden = false;
+  qs("#deep-report").innerHTML = "";
+  qs("#deep-error").style.display = "none";
+  const ps = qs("#paper-symbol");
+  if(ps && !ps.value.trim()) ps.value = sym;
+  renderTickers();
+  loadDetail();
+}
+
+function escInline(s){
+  return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderMD(md){
+  const lines = String(md || "").replace(/\r/g, "").split("\n");
+  let html = "", inUL = false, table = [];
+  const flushUL = () => { if(inUL){ html += "</ul>"; inUL = false; } };
+  const flushTable = () => {
+    if(table.length){
+      html += "<table>";
+      table.forEach((row, ri) => { html += "<tr>" + row.map(c => (ri===0?"<th>":"<td>")+c+(ri===0?"</th>":"</td>")).join("") + "</tr>"; });
+      html += "</table>"; table = [];
+    }
+  };
+  for(const raw of lines){
+    const line = raw.replace(/\s+$/, "");
+    if(/^\s*\|.*\|\s*$/.test(line)){
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(c => escInline(c.trim()));
+      if(cells.every(c => /^:?-{2,}:?$/.test(c.replace(/<[^>]+>/g, "")))) continue;
+      table.push(cells); continue;
+    }
+    flushTable();
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    if(h){ flushUL(); const lvl = Math.min(h[1].length + 1, 5); html += `<h${lvl}>${escInline(h[2])}</h${lvl}>`; continue; }
+    const bq = line.match(/^>\s?(.*)$/);
+    if(bq){ flushUL(); html += `<blockquote>${escInline(bq[1])}</blockquote>`; continue; }
+    const li = line.match(/^\s*[-*]\s+(.*)$/);
+    if(li){ if(!inUL){ html += "<ul>"; inUL = true; } html += `<li>${escInline(li[1])}</li>`; continue; }
+    if(/^\s*```/.test(line)) continue;
+    if(!line.trim()){ flushUL(); continue; }
+    flushUL(); html += `<p>${escInline(line)}</p>`;
+  }
+  flushUL(); flushTable();
+  return html;
+}
+
+async function loadLLMStatus(){
+  const el = qs("#llm-status"), btn = qs("#deep-btn");
+  try{
+    const s = await api("/api/llm-status");
+    if(s.configured){
+      el.innerHTML = s.demo
+        ? "حالت نمایشی: خروجی با «شبیه‌ساز LLM» ساخته می‌شود (تحلیل واقعی نیست)."
+        : `مدل: <b>${esc(s.model)}</b> · سرویس: <span style="direction:ltr">${esc(s.baseUrl)}</span> · کلید از متغیر محیطی (هرگز ذخیره نمی‌شود)`;
+      btn.disabled = false;
+    } else {
+      el.textContent = "سرویس LLM تنظیم نشده — OKEX_LLM_API_KEY و OKEX_LLM_MODEL را در محیط تنظیم کنید (کلید هرگز در مخزن ذخیره نمی‌شود).";
+      btn.disabled = true;
+    }
+  }catch(_){ el.textContent = "وضعیت سرویس LLM نامشخص است."; btn.disabled = true; }
+}
+
+async function runDeep(){
+  if(!state.selected) return;
+  const btn = qs("#deep-btn"), prog = qs("#deep-progress"), err = qs("#deep-error");
+  btn.disabled = true; prog.hidden = false; err.style.display = "none";
+  qs("#deep-report").innerHTML = "";
+  try{
+    const res = await fetch(`/api/deep-analysis/${state.selected}?interval=${state.interval}`, {method: "POST"});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status + " " + res.statusText);
+    renderDeep(data);
+  }catch(e){
+    err.style.display = "block"; err.textContent = "خطا در تحلیل عمیق: " + e.message;
+  }finally{ btn.disabled = false; prog.hidden = true; }
+}
+
+function renderDeep(r){
+  const out = qs("#deep-report");
+  const dirIcon = {bullish: "▲", bearish: "▼", neutral: "■"};
+  const demoBanner = r.demo
+    ? `<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--warn);padding:8px 12px;border-radius:8px;margin:10px 0;font-size:12.5px">⚠️ این گزارش در حالت نمایشی با «شبیه‌ساز LLM» تولید شده است — روی سیستم خودتان با کلید واقعی اجرا کنید تا تحلیل واقعی ببینید.</div>`
+    : "";
+  const fallbackBanner = r.reportStatus !== "ok"
+    ? `<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#fca5a5;padding:8px 12px;border-radius:8px;margin:10px 0;font-size:12.5px">عامل جمع‌بندی پاسخ نداد؛ گزارش قاعده‌محور جایگزین نشان داده می‌شود.</div>`
+    : "";
+  const cards = (r.findings || []).map(f => {
+    const sigs = (f.signals || []).map(s =>
+      `<span class="sig ${s.direction === "bullish" ? "up" : s.direction === "bearish" ? "down" : "flat"}">${dirIcon[s.direction] || "■"} ${esc(s.text)}</span>`).join(" ");
+    const statusBadge = f.status !== "ok" ? ` · <span class="down">ناموفق</span>` : (f.confidence != null ? ` · اطمینان: <b>${fmt(f.confidence)}٪</b>` : "");
+    return `<div class="card">
+      <div class="t">${esc(f.title)}${statusBadge}</div>
+      <div style="font-size:12.5px;margin:6px 0">${esc(f.summary || f.error || "")}</div>
+      <div style="font-size:12px">${sigs}</div>
+      ${(f.risks && f.risks.length) ? `<ul style="font-size:12px;color:var(--muted);margin:6px 0 0;padding-inline-start:16px">${f.risks.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    </div>`;
+  }).join("");
+  out.innerHTML = demoBanner + fallbackBanner +
+    `<div class="agent-grid">${cards}</div>` +
+    `<div class="md-report">${renderMD(r.reportMd)}</div>` +
+    `<div style="margin-top:10px"><a class="chip" id="deep-download" download="${esc(r.symbol)}-${esc(r.interval)}-deep-report.md">⬇️ دانلود گزارش (Markdown)</a></div>`;
+  const blob = new Blob([r.reportMd || ""], {type: "text/markdown;charset=utf-8"});
+  qs("#deep-download").href = URL.createObjectURL(blob);
+}
+
+function renderIntervals(){
+  qs("#intervals").innerHTML = ["1m","5m","15m","1h","4h","1d"].map(i =>
+    `<button class="chip ${i === state.interval ? "active" : ""}" data-i="${i}">${i}</button>`).join("");
+  qs("#intervals").querySelectorAll("button").forEach(b => b.onclick = () => { state.interval = b.dataset.i; renderIntervals(); loadDetail(); });
+}
+
+async function loadDetail(){
+  const sym = state.selected;
+  if(!sym) return;
+  const [a, c, b, t] = await Promise.allSettled([
+    api(`/api/analysis/${sym}?interval=${state.interval}`),
+    api(`/api/candles/${sym}?interval=${state.interval}&limit=180`),
+    api(`/api/book/${sym}?limit=20`),
+    api(`/api/trades/${sym}?limit=15`),
+  ]);
+  if(state.selected !== sym) return;
+  const errEl = qs("#detail-error");
+  if(a.status === "fulfilled"){ errEl.style.display = "none"; renderAnalysis(a.value); }
+  else { errEl.style.display = "block"; errEl.textContent = "خطا در تحلیل: " + (a.reason && a.reason.message); }
+  if(c.status === "fulfilled"){ state.lastCandles = c.value.candles || []; drawChart(qs("#chart"), state.lastCandles); }
+  if(b.status === "fulfilled") renderBook(b.value);
+  if(t.status === "fulfilled") renderTrades(t.value.trades || []);
+}
+
+function renderAnalysis(a){
+  qs("#detail-symbol").textContent = a.symbol;
+  qs("#detail-price").textContent = fmt(a.lastPrice);
+  const chg = qs("#detail-chg");
+  chg.textContent = fmtPct(a.change24hPct) + " (۲۴ساعت)";
+  chg.className = chgClass(a.change24hPct);
+  qs("#detail-vol").textContent = "حجم ۲۴ساعت: " + fmt(a.quoteVolume24h);
+  const rsi = a.rsi14;
+  const rsiColor = rsi == null ? "flat" : rsi >= 70 ? "down" : rsi <= 30 ? "up" : "flat";
+  qs("#indicators").innerHTML = `
+    <div class="card"><div class="t">RSI ۱۴ (${esc(a.interval)})</div><div class="v ${rsiColor}">${fmt(rsi)}</div>
+      <div class="rsi-bar"><div class="rsi-fill" style="width:${Math.max(0, Math.min(100, Number(rsi) || 0))}%"></div></div></div>
+    <div class="card"><div class="t">SMA ۲۰</div><div class="v">${fmt(a.sma20)}</div></div>
+    <div class="card"><div class="t">SMA ۵۰</div><div class="v">${fmt(a.sma50)}</div></div>
+    <div class="card"><div class="t">اسپرد</div><div class="v">${fmt(a.book && a.book.spreadPct)}٪</div></div>
+    <div class="card"><div class="t">فشار خرید</div><div class="v">${fmt(a.book && a.book.bidAskImbalancePct)}٪</div></div>
+    <div class="card"><div class="t">سقف/کف ۲۴ساعت</div><div class="v" style="font-size:13px">${fmt(a.high24h)} / ${fmt(a.low24h)}</div></div>`;
+  qs("#notes").innerHTML = (a.notes || []).map(n => `<li>${esc(n)}</li>`).join("") || `<li class="muted">نکته‌ای ثبت نشد</li>`;
+  qs("#disclaimer").textContent = a.disclaimer || "";
+}
+
+function renderBook(book){
+  const bids = (book.bids || []).slice(0, 10);
+  const asks = (book.asks || []).slice(0, 10).reverse();
+  const maxQ = Math.max(1e-12, ...bids.concat(asks).map(l => Number(l.q) || 0));
+  const row = (l, cls) => `
+    <tr class="${cls}" style="cursor:default">
+      <td class="num" style="width:34%">${fmt(l.p)}</td>
+      <td class="num" style="width:26%">${fmt(l.q)}</td>
+      <td><div style="height:14px;border-radius:4px;background:${cls === "up" ? "rgba(34,197,94,.18)" : "rgba(239,68,68,.18)"};width:${Math.max(3, (Number(l.q) / maxQ) * 100)}%"></div></td>
+    </tr>`;
+  const spread = (book.asks && book.asks[0] && book.bids && book.bids[0]) ? Number(book.asks[0].p) - Number(book.bids[0].p) : null;
+  qs("#book-body").innerHTML =
+    asks.map(l => row(l, "down")).join("") +
+    `<tr style="cursor:default"><td colspan="3" class="muted" style="text-align:center;font-size:11px">اسپرد: ${fmt(spread)}</td></tr>` +
+    bids.map(l => row(l, "up")).join("");
+}
+
+function renderTrades(trades){
+  qs("#trades-body").innerHTML = trades.map(t => `
+    <tr style="cursor:default">
+      <td class="num ${t.isBuyerMaker ? "down" : "up"}">${fmt(t.price)}</td>
+      <td class="num">${fmt(t.qty)}</td>
+      <td class="muted" style="font-size:11px">${fmtClock(t.time)}</td>
+    </tr>`).join("") || `<tr style="cursor:default"><td colspan="3" class="muted">معامله‌ای نیست</td></tr>`;
+}
+
+function drawChart(canvas, candles){
+  if(!canvas || !candles || !candles.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const closes = candles.map(c => Number(c.c));
+  const min = Math.min(...closes), max = Math.max(...closes);
+  const pad = {t: 14, r: 62, b: 24, l: 12};
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  const X = i => pad.l + (candles.length === 1 ? iw / 2 : i * iw / (candles.length - 1));
+  const Y = v => pad.t + ih - ((v - min) / ((max - min) || 1)) * ih;
+  ctx.strokeStyle = "rgba(148,163,184,.14)"; ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif";
+  for(let g = 0; g <= 3; g++){
+    const gy = pad.t + ih * g / 3;
+    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + iw, gy); ctx.stroke();
+    ctx.fillText(fmt(max - (max - min) * g / 3), pad.l + iw + 8, gy + 4);
+  }
+  const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
+  grad.addColorStop(0, "rgba(56,189,248,.28)"); grad.addColorStop(1, "rgba(56,189,248,0)");
+  ctx.beginPath();
+  closes.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(0), Y(v)));
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.lineTo(X(closes.length - 1), pad.t + ih); ctx.lineTo(X(0), pad.t + ih); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  const lp = closes[closes.length - 1];
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(250,204,21,.85)";
+  ctx.beginPath(); ctx.moveTo(pad.l, Y(lp)); ctx.lineTo(pad.l + iw, Y(lp)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#facc15";
+  ctx.fillText(fmt(lp), pad.l + iw + 8, Math.max(12, Y(lp) - 6));
+  ctx.fillStyle = "#64748b";
+  [0, Math.floor((candles.length - 1) / 2), candles.length - 1].forEach(i => {
+    const d = new Date(Number(candles[i].t));
+    const opt = state.interval === "1d" ? {month: "2-digit", day: "2-digit"} : {hour: "2-digit", minute: "2-digit"};
+    ctx.fillText(new Intl.DateTimeFormat("fa-IR", Object.assign({}, opt, {timeZone: "Asia/Tehran"})).format(d), Math.min(X(i), w - 40), h - 6);
+  });
+}
+
+qs("#search").addEventListener("input", renderTickers);
+qs("#deep-btn").addEventListener("click", runDeep);
+
+// ---------------- شبیه‌سازی معامله ----------------
+const paperState = { side: "buy" };
+
+function paperMsg(text, ok){
+  const el = qs("#paper-msg");
+  el.className = ok ? "ok" : "err";
+  el.textContent = text;
+  setTimeout(() => { if(el.textContent === text) el.className = ""; }, 6000);
+}
+
+function paperBody(){
+  const t = qs("#paper-type").value;
+  const body = {
+    symbol: qs("#paper-symbol").value.trim().toUpperCase(),
+    side: paperState.side,
+    type: t,
+    qty: qs("#paper-qty").value.trim(),
+  };
+  if(t === "LIMIT" || t === "STOP_LIMIT") body.price = qs("#paper-price").value.trim();
+  if(t === "STOP_LIMIT" || t === "STOP_MARKET") body.stopPrice = qs("#paper-stop").value.trim();
+  return body;
+}
+
+async function placePaper(){
+  const btn = qs("#paper-submit");
+  const body = paperBody();
+  if(!body.symbol || !body.qty){ paperMsg("نماد و مقدار الزامی است.", false); return; }
+  btn.disabled = true;
+  try{
+    const res = await fetch("/api/paper/order", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const filled = data.status === "FILLED";
+    paperMsg(filled
+      ? `✅ سفارش ${data.id} بلافاصله پر شد (میانگین: ${fmt(data.avgFillPrice)})`
+      : `📌 سفارش ${data.id} ثبت شد و باز ماند (${data.type})`, true);
+    loadPaper();
+  }catch(e){ paperMsg("خطا: " + e.message, false); }
+  finally{ btn.disabled = false; }
+}
+
+async function cancelPaper(id){
+  try{
+    const res = await fetch(`/api/paper/orders/${id}/cancel`, {method: "POST"});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    paperMsg(`سفارش ${id} لغو شد`, true);
+    loadPaper();
+  }catch(e){ paperMsg("خطا: " + e.message, false); }
+}
+
+function resetPaper(){
+  if(!confirm("حساب شبیه‌سازی به موجودی اولیه بازنشانی شود؟")) return;
+  fetch("/api/paper/reset", {method: "POST"}).then(() => { paperMsg("حساب بازنشانی شد", true); loadPaper(); });
+}
+
+function paperOrderRow(o, cancellable){
+  const dir = o.side === "buy" ? "خرید" : "فروش";
+  const cls = o.side === "buy" ? "up" : "down";
+  const filledInfo = o.avgFillPrice ? ` · میانگین ${fmt(o.avgFillPrice)}` : "";
+  const cancelCell = cancellable && o.status === "OPEN"
+    ? `<td style="width:70px"><button class="paper-cancel" data-id="${esc(o.id)}">لغو</button></td>` : "";
+  return `<tr style="cursor:default">
+    <td class="num muted" style="width:70px">${esc(o.id)}</td>
+    <td class="sym">${esc(o.symbol)}</td>
+    <td class="${cls}">${dir}</td>
+    <td>${esc(o.type)}${o.stopTriggered ? ' <span class="muted">(تریگر شد)</span>' : ""}</td>
+    <td class="num">${fmt(o.qty)}</td>
+    <td class="num">${fmt(o.price)}</td>
+    <td class="num">${fmt(o.stopPrice)}</td>
+    <td><span class="status-pill ${esc(o.status)}">${esc(o.status)}</span>${filledInfo}</td>
+    ${cancelCell}
+  </tr>`;
+}
+
+function renderPaper(a){
+  const b = qs("#paper-balances");
+  const rows = Object.entries(a.balances || {}).map(([cur, bal]) => {
+    const total = Number(bal.free) + Number(bal.locked);
+    const locked = Number(bal.locked) > 0 ? ` <span class="muted">(+${fmt(bal.locked)} قفل)</span>` : "";
+    return `<div class="bal-chip">${esc(cur)}: <b>${fmt(bal.free)}</b>${locked}</div>`;
+  });
+  b.innerHTML = rows.join("") + `<div class="bal-chip muted">کارمزد شبیه‌سازی: ${fmt(a.feeRatePct)}٪</div>`;
+  const holds = a.holdings || [];
+  qs("#paper-holdings-body").innerHTML = holds.map(h => `
+    <tr style="cursor:default">
+      <td class="sym">${esc(h.currency)}</td>
+      <td class="num">${fmt(h.total)}${Number(h.locked) > 0 ? ` <span class="muted">(+${fmt(h.locked)})</span>` : ""}</td>
+      <td class="num">${fmt(h.price)}</td>
+      <td class="num">${fmt(h.value)} ${esc(h.quote)}</td>
+      <td class="num ${chgClass(h.unrealizedPnl)}">${fmt(h.unrealizedPnl)}</td>
+    </tr>`).join("") || `<tr style="cursor:default"><td colspan="5" class="muted">دارایی‌ای وجود ندارد</td></tr>`;
+  const pnl = a.realizedPnl || {};
+  const pnlText = Object.entries(pnl).filter(([,v]) => Number(v) !== 0)
+    .map(([q, v]) => `PnL محقق‌شده (${esc(q)}): <span class="${chgClass(v)}"><b>${fmt(v)}</b></span>`).join(" · ");
+  qs("#paper-pnl").innerHTML = pnlText || "PnL محقق‌شده: هنوز معاملهٔ بسته‌ای ثبت نشده";
+  const open = a.openOrders || [];
+  qs("#paper-open-body").innerHTML = open.map(o => paperOrderRow(o, true)).join("")
+    || `<tr style="cursor:default"><td colspan="9" class="muted">سفارش بازی وجود ندارد</td></tr>`;
+  qs("#paper-open-body").querySelectorAll(".paper-cancel").forEach(btn => btn.onclick = () => cancelPaper(btn.dataset.id));
+  const hist = a.orderHistory || [];
+  qs("#paper-history-body").innerHTML = hist.map(o => paperOrderRow(o, false)).join("")
+    || `<tr style="cursor:default"><td colspan="9" class="muted">تاریخچه‌ای وجود ندارد</td></tr>`;
+}
+
+async function loadPaper(){
+  try{
+    const a = await api("/api/paper/account?refresh=true");
+    renderPaper(a);
+  }catch(e){
+    const el = qs("#paper-msg"); el.className = "err"; el.textContent = "خطا در حساب شبیه‌سازی: " + e.message;
+  }
+}
+
+qs("#paper-submit").addEventListener("click", placePaper);
+qs("#paper-reset").addEventListener("click", resetPaper);
+
+// ---------------- کلیدها و معاملهٔ واقعی ----------------
+const liveState = { preview: null };
+
+function liveMsg(text, ok){
+  const el = qs("#live-msg");
+  el.className = ok ? "ok" : "err";
+  el.textContent = text;
+  setTimeout(() => { if(el.textContent === text) el.className = ""; }, 8000);
+}
+
+function renderKeyStatus(s){
+  const item = (which, elId) => {
+    const k = s[which] || {};
+    qs(elId).textContent = k.set ? `✅ تنظیم‌شده (${k.source === "env" ? "محیط" : "فایل"}) — ${k.masked}` : "— تنظیم نشده";
+    qs(elId).style.color = k.set ? "var(--up)" : "var(--muted)";
+  };
+  item("llmKey", "#key-status-llmKey");
+  item("exchangeKey", "#key-status-exchangeKey");
+  item("exchangeSecret", "#key-status-exchangeSecret");
+}
+
+async function loadLiveStatus(){
+  try{
+    const s = await api("/api/keys/status");
+    renderKeyStatus(s);
+    const st = await api("/api/live/status");
+    const el = qs("#live-status");
+    if(st.demo){
+      el.innerHTML = "⚠️ در حالت نمایشی، معاملهٔ واقعی مطلقاً غیرفعال است (کلید هم پذیرفته نمی‌شود).";
+      qs("#live-form").hidden = true;
+    }else if(st.available){
+      el.innerHTML = "🟢 معاملهٔ واقعی فعال است — فقط با تأیید دستی «تایید» در هر سفارش. " + esc(st.marketsNote);
+      qs("#live-form").hidden = false;
+    }else if(st.exchangeKeysSet){
+      el.textContent = "کلید صرافی تنظیم شده اما سرویس معامله در دسترس نیست.";
+    }else{
+      el.textContent = "معاملهٔ واقعی غیرفعال — برای فعال‌سازی، کلید و رمز صرافی را ذخیره کنید (کلید نیاز به IP مجاز در پنل صرافی دارد).";
+    }
+  }catch(_){ qs("#live-status").textContent = "وضعیت نامشخص."; }
+}
+
+async function saveKeys(){
+  const body = {};
+  if(qs("#key-llm").value.trim()) body.llmKey = qs("#key-llm").value.trim();
+  if(qs("#key-exchange").value.trim()) body.exchangeKey = qs("#key-exchange").value.trim();
+  if(qs("#key-secret").value.trim()) body.exchangeSecret = qs("#key-secret").value.trim();
+  if(!Object.keys(body).length){ liveMsg("مقداری برای ذخیره وارد نکردید.", false); return; }
+  try{
+    const res = await fetch("/api/keys", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    qs("#key-llm").value = ""; qs("#key-exchange").value = ""; qs("#key-secret").value = "";
+    liveMsg("کلیدها ذخیره شدند (فایل محلی، خارج از مخزن).", true);
+    loadLiveStatus(); loadLLMStatus();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function clearKeys(){
+  if(!confirm("همهٔ کلیدهای ذخیره‌شده در فایل محلی حذف شوند؟")) return;
+  try{
+    const res = await fetch("/api/keys/all", {method: "DELETE"});
+    if(!res.ok) throw new Error(res.status);
+    liveMsg("کلیدها از فایل محلی حذف شدند (متغیر محیطی پاک نمی‌شود).", true);
+    loadLiveStatus(); loadLLMStatus();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function loadLiveBalances(){
+  try{
+    const res = await fetch("/api/live/balances");
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    qs("#live-data").innerHTML = `<div class="bal-chips" style="margin-top:8px">${(data.balances || []).map(b =>
+      `<div class="bal-chip">${esc(b.asset)}: <b>${fmt(b.balance)}</b>${Number(b.frozen) > 0 ? ` <span class="muted">(قفل: ${fmt(b.frozen)})</span>` : ""}</div>`).join("") || '<div class="bal-chip muted">موجودی خالی</div>'}</div>`;
+  }catch(e){ qs("#live-data").innerHTML = `<div class="muted" style="font-size:12px;margin-top:8px">خطا: ${esc(e.message)}</div>`; }
+}
+
+async function loadLiveOrders(){
+  try{
+    const res = await fetch("/api/live/orders");
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const rows = (data.open || []).map(o =>
+      `<tr style="cursor:default"><td class="num">${esc(o.id || o.orderId || "")}</td><td class="sym">${esc(o.symbol)}</td><td>${esc(o.side)}</td><td>${esc(o.type)}</td><td class="num">${fmt(o.quantity)}</td><td><button class="paper-cancel live-cancel" data-id="${esc(o.id || o.orderId || "")}">لغو</button></td></tr>`).join("")
+      || `<tr style="cursor:default"><td colspan="6" class="muted">سفارش بازی وجود ندارد</td></tr>`;
+    qs("#live-data").innerHTML = `<table class="live-table"><thead><tr><th>شناسه</th><th>نماد</th><th>جهت</th><th>نوع</th><th>مقدار</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    qs("#live-data").querySelectorAll(".live-cancel").forEach(btn => btn.onclick = () => cancelLive(btn.dataset.id));
+  }catch(e){ qs("#live-data").innerHTML = `<div class="muted" style="font-size:12px;margin-top:8px">خطا: ${esc(e.message)}</div>`; }
+}
+
+async function cancelLive(orderId){
+  const word = prompt("لغو سفارش واقعی " + orderId + " — برای تأیید بنویسید: تایید");
+  if(word === null) return;
+  try{
+    const res = await fetch("/api/live/orders/cancel", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({symbol: qs("#live-symbol").value.trim() || "BTC-USDT", orderId, confirm: word})});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    liveMsg("سفارش لغو شد.", true); loadLiveOrders();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function previewLive(){
+  const body = {
+    symbol: qs("#live-symbol").value.trim().toUpperCase(),
+    side: qs("#live-side").value,
+    type: qs("#live-type").value,
+    qty: qs("#live-qty").value.trim(),
+  };
+  if(body.type === "LIMIT" || body.type === "STOP_LIMIT") body.price = qs("#live-price").value.trim();
+  if(body.type === "STOP_LIMIT" || body.type === "STOP_MARKET") body.stopPrice = qs("#live-stop").value.trim();
+  try{
+    const res = await fetch("/api/live/preview", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    liveState.preview = body;
+    qs("#live-preview-body").innerHTML =
+      `<b>${esc(data.symbol)}</b> — ${data.side === "buy" ? "خرید" : "فروش"} ${esc(data.type)}<br>
+       مقدار: <b class="num">${fmt(data.qty)}</b> ${esc(data.symbol.split("-")[0])}
+       ${data.price ? ` · قیمت: <b class="num">${fmt(data.price)}</b>` : ""}
+       ${data.stopPrice ? ` · توقف: <b class="num">${fmt(data.stopPrice)}</b>` : ""}
+       ${data.marketableCap ? ` · سقف لیمیت قابل‌اجرا: <b class="num">${fmt(data.marketableCap)}</b>` : ""}
+       ${data.notionalHint ? ` · ارزش تقریبی: <b class="num">${fmt(data.notionalHint)}</b> ${esc(data.quote)}` : ""}<br>
+       <span style="color:var(--down)">${esc(data.warning)}</span>`;
+    qs("#live-preview").style.display = "block";
+    qs("#live-submit-btn").disabled = true;
+  }catch(e){ qs("#live-preview").style.display = "none"; liveMsg("اعتبارسنجی رد شد: " + e.message, false); }
+}
+
+async function submitLive(){
+  const word = qs("#live-confirm-input").value.trim();
+  if(!liveState.preview) return;
+  try{
+    const res = await fetch("/api/live/order", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({...liveState.preview, confirm: word})});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const ex = data.exchange || {};
+    liveMsg(`✅ سفارش واقعی ثبت شد — شناسهٔ صرافی: ${esc(ex.id || ex.orderId || "؟")}`, true);
+    qs("#live-preview").style.display = "none";
+    liveState.preview = null;
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+qs("#keys-save").addEventListener("click", saveKeys);
+qs("#keys-clear").addEventListener("click", clearKeys);
+qs("#live-balances-btn").addEventListener("click", loadLiveBalances);
+qs("#live-orders-btn").addEventListener("click", loadLiveOrders);
+qs("#live-preview-btn").addEventListener("click", previewLive);
+qs("#live-submit-btn").addEventListener("click", submitLive);
+qs("#live-cancel-preview").addEventListener("click", () => { qs("#live-preview").style.display = "none"; liveState.preview = null; });
+qs("#live-confirm-input").addEventListener("input", () => {
+  qs("#live-submit-btn").disabled = qs("#live-confirm-input").value.trim() !== "تایید";
+});
+qs("#live-confirm-input").addEventListener("keydown", e => { if(e.key === "Enter") submitLive(); });
+
+// ---------------- تحلیل ریسک تعهدی (فقط‌خواندنی) ----------------
+(function initDeriv(){
+  const sel = qs("#deriv-leverage");
+  sel.innerHTML = [2,3,5,10,25,50,75,100,125,150].map(l => `<option value="${l}" ${l===10?"selected":""}>${l}x</option>`).join("");
+})();
+
+async function runDerivRisk(){
+  const body = {
+    side: qs("#deriv-side").value,
+    leverage: Number(qs("#deriv-leverage").value),
+  };
+  const sym = qs("#deriv-symbol").value.trim().toUpperCase();
+  const entry = qs("#deriv-entry").value.trim();
+  const url = `/api/derivatives/risk/${encodeURIComponent(sym)}?side=${body.side}&leverage=${body.leverage}` + (entry ? `&entry=${encodeURIComponent(entry)}` : "");
+  try{
+    const data = await api(url);
+    const riskCls = {بحرانی:"down", بسیار:"down", بالا:"flat", متوسط:"flat", کم:"up"}[data.riskClass.split(" ")[0]] || "flat";
+    qs("#deriv-result").innerHTML = `<table><tbody>
+      <tr style="cursor:default"><td>نماد / جهت / اهرم</td><td class="num"><b>${esc(data.symbol)}</b> · ${data.side === "long" ? "لانگ" : "شورت"} · <b>${data.leverage}x</b></td></tr>
+      <tr style="cursor:default"><td>قیمت ورود / قیمت فعلی</td><td class="num">${fmt(data.entryPrice)} / ${fmt(data.lastPrice)}</td></tr>
+      <tr style="cursor:default"><td>قیمت لیکویید (نظری)</td><td class="num down"><b>${fmt(data.liquidationPriceTheoretical)}</b></td></tr>
+      <tr style="cursor:default"><td>فاصلهٔ تا لیکویید</td><td class="num"><b>${fmt(data.liquidationDistancePct)}٪</b> از قیمت ورود</td></tr>
+      <tr style="cursor:default"><td>ATR14 (${esc(data.interval)})</td><td class="num">${fmt(data.atr14)} ${data.atrPct != null ? `(${fmt(data.atrPct)}٪)` : ""}</td></tr>
+      <tr style="cursor:default"><td>فاصلهٔ لیکویید نسبت به نوسان معمول</td><td class="num">${data.liqDistanceToAtr != null ? fmt(data.liqDistanceToAtr) + " برابر ATR" : "—"}</td></tr>
+      <tr style="cursor:default"><td>طبقهٔ ریسک</td><td><span class="risk-class ${riskCls}">${esc(data.riskClass)}</span></td></tr>
+    </tbody></table>`;
+    qs("#deriv-notes").innerHTML = (data.facts && data.facts.note ? `<li>${esc(data.facts.note)}</li>` : "") +
+      (data.facts && data.facts.sources ? `<li class="muted" style="font-size:11px">منابع: ${esc(data.facts.sources.join(" · "))}</li>` : "");
+    qs("#deriv-disclaimer").textContent = data.disclaimer || "";
+  }catch(e){
+    qs("#deriv-result").innerHTML = `<div class="muted" style="font-size:12.5px">خطا: ${esc(e.message)}</div>`;
+    qs("#deriv-notes").innerHTML = ""; qs("#deriv-disclaimer").textContent = "";
+  }
+}
+qs("#deriv-run").addEventListener("click", runDerivRisk);
+qs("#deriv-symbol").addEventListener("keydown", e => { if(e.key === "Enter") runDerivRisk(); });
+document.querySelectorAll(".side-btn").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".side-btn").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  paperState.side = btn.dataset.side;
+});
+qs("#paper-type").addEventListener("change", () => {
+  const t = qs("#paper-type").value;
+  qs("#paper-price").disabled = !(t === "LIMIT" || t === "STOP_LIMIT");
+  qs("#paper-stop").disabled = !(t === "STOP_LIMIT" || t === "STOP_MARKET");
+});
+qs("#paper-price").disabled = false;
+qs("#paper-stop").disabled = true;
+document.querySelectorAll(".chip[data-quote]").forEach(ch => ch.onclick = () => {
+  document.querySelectorAll(".chip[data-quote]").forEach(x => x.classList.remove("active"));
+  ch.classList.add("active");
+  state.quote = ch.dataset.quote;
+  renderTickers();
+});
+window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandles));
+
+(async function boot(){
+  renderIntervals();
+  try{ state.meta = await api("/api/meta"); }catch(_){}
+  applyMeta();
+  loadLLMStatus();
+  loadLiveStatus();
+  await loadTickers();
+  loadPaper();
+  setInterval(loadTickers, 15000);
+  setInterval(() => { if(state.selected) loadDetail(); }, 7000);
+  setInterval(loadPaper, 8000);
+})();
+</html>
+<script>
+// ---------------- هشدارها و پایش بازار (فقط‌خواندنی) ----------------
+const ALERT_KINDS = {
+  price_above: {fa: "قیمت بالای آستانه برود", liq: false},
+  price_below: {fa: "قیمت زیر آستانه برود", liq: false},
+  change_pct_above: {fa: "تغییر ۲۴ساعته بالای آستانه", liq: false},
+  change_pct_below: {fa: "تغییر ۲۴ساعته زیر آستانه", liq: false},
+  liq_distance_below: {fa: "فاصله تا لیکویید کمتر از حد", liq: true},
+};
+function tsFa(ts){ if(!ts) return "—"; const d = new Date(ts); return d.toLocaleTimeString("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
+function alertRow(r){
+  const kindFa = (ALERT_KINDS[r.kind]||{}).fa || r.kind;
+  const statusChip = r.enabled
+    ? `<span class="alert-info">فعال</span>`
+    : `<span class="alert-warn">غیرفعال</span>`;
+  const valueStr = r.lastValue ? esc(r.lastValue) : "—";
+  const errStr = r.lastError ? `<span class="down" style="font-size:11px">${esc(r.lastError)}</span>` : "";
+  const thStr = esc(r.threshold) + (r.kind.startsWith("change_pct") || r.kind === "liq_distance_below" ? "٪" : "");
+  const detail = r.kind === "liq_distance_below" ? ` · ${r.side === "long" ? "لانگ" : "شورت"} ${r.leverage}x` : "";
+  return `<tr style="cursor:default">
+    <td><b>${esc(r.symbol)}</b>${detail}</td>
+    <td>${esc(kindFa)}</td>
+    <td class="num">${thStr}</td>
+    <td>${statusChip}</td>
+    <td class="num">${valueStr} ${errStr}</td>
+    <td class="num">${tsFa(r.lastCheckedAt)}</td>
+    <td>
+      <button class="chip" onclick="toggleAlert('${r.id}', ${r.enabled ? "false" : "true"})">${r.enabled ? "غیرفعال" : "فعال"}</button>
+      <button class="chip" onclick="deleteAlert('${r.id}')">حذف</button>
+    </td>
+  </tr>`;
+}
+async function loadAlerts(){
+  try{
+    const data = await api("/api/alerts");
+    const rules = data.rules || [];
+    const events = data.events || [];
+    qs("#alert-rules").innerHTML = rules.length
+      ? `<table><thead><tr><th>نماد</th><th>نوع</th><th>آستانه</th><th>وضعیت</th><th>آخرین مقدار</th><th>آخرین بررسی</th><th></th></tr></thead><tbody>${rules.map(alertRow).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">قاعده‌ای ثبت نشده است.</p>`;
+    qs("#alert-events").innerHTML = events.length
+      ? `<table><tbody>${events.map(ev => `<tr style="cursor:default">
+           <td><span class="alert-level alert-${esc(ev.level)}">${ev.level === "info" ? "اطلاع" : ev.level === "warn" ? "هشدار" : "خطا"}</span></td>
+           <td><b>${esc(ev.title)}</b><br><span class="muted" style="font-size:11.5px">${esc(ev.body)}</span></td>
+           <td class="num muted" style="font-size:11.5px">${tsFa(ev.ts)}</td>
+         </tr>`).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">رویدادی ثبت نشده است.</p>`;
+    qs("#alert-status").textContent = `پایش: هر ${Math.round(data.checkIntervalSeconds || 30)} ثانیه · ${rules.length} قاعده · ${events.length} رویداد`;
+  }catch(e){
+    qs("#alert-status").textContent = "خطا در بارگیری هشدارها: " + e.message;
+  }
+}
+async function addAlert(){
+  const kind = qs("#alert-kind").value;
+  const body = {
+    symbol: qs("#alert-symbol").value.trim().toUpperCase(),
+    kind: kind,
+    threshold: qs("#alert-threshold").value.trim(),
+    oneShot: true,
+  };
+  if(ALERT_KINDS[kind] && ALERT_KINDS[kind].liq){
+    body.side = qs("#alert-side").value;
+    body.leverage = Number(qs("#alert-leverage").value);
+  }
+  const res = await fetch("/api/alerts", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    qs("#alert-status").textContent = "خطا: " + msg; return;
+  }
+  qs("#alert-status").textContent = "قاعده ثبت شد ✅";
+  qs("#alert-threshold").value = "";
+  await loadAlerts();
+}
+async function toggleAlert(id, enabled){
+  await fetch(`/api/alerts/${id}?enabled=${enabled}`, {method:"PATCH"});
+  await loadAlerts();
+}
+async function deleteAlert(id){
+  await fetch(`/api/alerts/${id}`, {method:"DELETE"});
+  await loadAlerts();
+}
+async function checkAlerts(){
+  qs("#alert-status").textContent = "در حال بررسی…";
+  try{
+    const data = await api("/api/alerts/check", {method:"POST"});
+    qs("#alert-status").textContent = data.triggered > 0
+      ? `بررسی انجام شد — ${data.triggered} هشدار تازه 🔔`
+      : "بررسی انجام شد — هشدار تازه‌ای نبود";
+    await loadAlerts();
+  }catch(e){ qs("#alert-status").textContent = "خطا: " + e.message; }
+}
+(function initAlerts(){
+  const sel = qs("#alert-kind");
+  sel.innerHTML = Object.entries(ALERT_KINDS).map(([k, v]) => `<option value="${k}">${v.fa}</option>`).join("");
+  const lev = qs("#alert-leverage");
+  lev.innerHTML = [2,3,5,10,25,50,75,100,125,150].map(l => `<option value="${l}" ${l===10?"selected":""}>${l}x</option>`).join("");
+  function syncFields(){
+    const liq = ALERT_KINDS[sel.value] && ALERT_KINDS[sel.value].liq;
+    qs("#alert-side-wrap").style.display = liq ? "" : "none";
+    qs("#alert-lev-wrap").style.display = liq ? "" : "none";
+  }
+  sel.addEventListener("change", syncFields); syncFields();
+  qs("#alert-add").addEventListener("click", addAlert);
+  qs("#alert-check").addEventListener("click", checkAlerts);
+  qs("#alert-symbol").addEventListener("keydown", e => { if(e.key === "Enter") addAlert(); });
+  qs("#alert-threshold").addEventListener("keydown", e => { if(e.key === "Enter") addAlert(); });
+  loadAlerts();
+  setInterval(loadAlerts, 30000);
+})();
+// ---------------- گیت KPI + دستیار استراتژی ----------------
+function stratSummary(k){
+  qs("#kpi-chip-tp").textContent = `🎯 سود هدف: ${k.targetProfitPct}٪`;
+  qs("#kpi-chip-sl").textContent = `🛡 حداکثر ضرر: ${k.maxLossPct}٪`;
+  qs("#kpi-gate").hidden = true;
+  qs("#kpi-summary").hidden = false;
+}
+async function loadStrategyStatus(){
+  try{
+    const d = await api("/api/strategy");
+    if(d.onboarded && d.kpis) stratSummary(d.kpis);
+    else { qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true; }
+  }catch(e){ /* گیت پیش‌فرض باز می‌ماند */ }
+}
+async function saveKPIs(){
+  const tp = qs("#kpi-tp").value.trim(), sl = qs("#kpi-sl").value.trim();
+  const res = await fetch("/api/strategy/kpis", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({targetProfitPct: tp, maxLossPct: sl})});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    alert("خطا در ذخیرهٔ KPIها: " + msg); return;
+  }
+  const d = await res.json();
+  stratSummary(d.kpis);
+  qs("#strat-status").textContent = "استراتژی ذخیره شد ✅ — حالا پیشنهاد بسازید";
+}
+qs("#kpi-save").addEventListener("click", saveKPIs);
+qs("#kpi-tp").addEventListener("keydown", e => { if(e.key === "Enter") saveKPIs(); });
+qs("#kpi-sl").addEventListener("keydown", e => { if(e.key === "Enter") saveKPIs(); });
+qs("#kpi-edit").addEventListener("click", () => { qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true; });
+qs("#kpi-reset").addEventListener("click", async () => {
+  await fetch("/api/strategy/kpis", {method:"DELETE"});
+  qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true;
+  qs("#kpi-tp").value = ""; qs("#kpi-sl").value = "";
+});
+function stratRunBody(){
+  const budget = qs("#strat-budget").value.trim();
+  return {
+    symbol: qs("#strat-symbol").value.trim().toUpperCase() || "BTC-USDT",
+    interval: qs("#strat-interval").value,
+    side: qs("#strat-side").value || null,
+    budgetUsdt: budget || null,
+  };
+}
+function renderProposal(p){
+  const warns = (p.warnings || []).map(w => `<div class="strat-warn">⚠️ ${esc(w)}</div>`).join("");
+  qs("#strat-result").innerHTML = `<table><tbody>
+    <tr style="cursor:default"><td>پیشنهاد</td><td class="num"><b>${esc(p.sideFa)}</b> · ${esc(p.symbol)} · ${esc(p.interval)}</td></tr>
+    <tr style="cursor:default"><td>مبنای جهت</td><td class="num muted" style="font-size:11.5px">${esc(p.trendNote)}</td></tr>
+    <tr style="cursor:default"><td>قیمت ورود (آخرین)</td><td class="num"><b>${fmt(p.entryPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>🎯 حد سود (${p.targetProfitPct}٪)</td><td class="num up"><b>${fmt(p.tpPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>🛡 حد ضرر (${p.maxLossPct}٪)</td><td class="num down"><b>${fmt(p.slPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>نسبت پاداش/ریسک</td><td class="num">${p.rewardRiskRatio}</td></tr>
+    <tr style="cursor:default"><td>ATR14 (${esc(p.interval)})</td><td class="num">${p.atr14 != null ? fmt(p.atr14) + (p.atrPct != null ? ` (${fmt(p.atrPct)}٪)` : "") : "—"}</td></tr>
+    ${p.suggestedQty ? `<tr style="cursor:default"><td>بودجه / مقدار پیشنهادی</td><td class="num">${fmt(p.budgetUsdt)} USDT / ${esc(p.suggestedQty)}</td></tr>` : ""}
+    <tr style="cursor:default"><td>نقشهٔ سفارش حد ضرر</td><td class="num muted" style="font-size:11.5px">${esc(p.guardOrderPlan.stopTypePaper)} در شبیه‌سازی · ${esc(p.guardOrderPlan.stopTypeLive)} در واقعی · تریگر ${fmt(p.guardOrderPlan.stopPrice)}</td></tr>
+  </tbody></table>${warns}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn-ghost" id="strat-transfer" style="border-color:var(--warn);color:var(--warn)">⤵️ انتقال به فرم سفارش واقعی (فقط با تایید)</button>
+  </div>
+  <p class="muted" style="font-size:11.5px;margin:8px 0 0">${esc(p.disclaimer)}</p>`;
+  qs("#strat-transfer").addEventListener("click", () => transferToLive(p));
+}
+function transferToLive(p){
+  const liveForm = qs("#live-form");
+  if(!liveForm){ alert("فرم سفارش واقعی یافت نشد"); return; }
+  liveForm.hidden = false;
+  qs("#live-symbol").value = p.symbol;
+  qs("#live-side").value = p.side === "long" ? "buy" : "sell";
+  qs("#live-type").value = "LIMIT";
+  if(p.suggestedQty) qs("#live-qty").value = p.suggestedQty;
+  qs("#live-price").value = p.entryPrice;
+  qs("#live-stop").value = p.guardOrderPlan.stopPrice;
+  liveForm.scrollIntoView({behavior:"smooth"});
+  qs("#strat-status").textContent = "پیشنهاد به فرم واقعی منتقل شد — پیش‌نمایش بگیرید و برای ثبت نهایی «تایید» را دقیق بنویسید";
+}
+async function buildProposal(){
+  qs("#strat-status").textContent = "در حال ساخت پیشنهاد…";
+  try{
+    const res = await fetch("/api/strategy/proposal", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(stratRunBody())});
+    if(!res.ok){
+      let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+      qs("#strat-status").textContent = "خطا: " + msg; return;
+    }
+    const p = await res.json();
+    renderProposal(p);
+    qs("#strat-status").textContent = "پیشنهاد آماده است ✅";
+  }catch(e){ qs("#strat-status").textContent = "خطا: " + e.message; }
+}
+async function executePaper(){
+  qs("#strat-status").textContent = "در حال اجرای شبیه‌سازی…";
+  try{
+    const res = await fetch("/api/strategy/execute-paper", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(stratRunBody())});
+    if(!res.ok){
+      let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+      qs("#strat-status").textContent = "خطا: " + msg; return;
+    }
+    const d = await res.json();
+    renderProposal(d.proposal);
+    qs("#strat-status").textContent = `ورود شبیه‌سازی ثبت شد ✅ (سفارش ${d.order.id ? String(d.order.id).slice(0,8) : ""})`;
+    if(typeof loadPaper === "function") loadPaper();
+    if(typeof loadMonitor === "function") loadMonitor();
+  }catch(e){ qs("#strat-status").textContent = "خطا: " + e.message; }
+}
+qs("#strat-build").addEventListener("click", buildProposal);
+qs("#strat-paper").addEventListener("click", executePaper);
+qs("#strat-symbol").addEventListener("keydown", e => { if(e.key === "Enter") buildProposal(); });
+loadStrategyStatus();
+// ---------------- امنیت ورود داشبورد ----------------
+async function refreshAuthUI(){
+  try{
+    const d = await api("/api/auth/status");
+    const panel = qs("#auth-panel");
+    if(!d.configured){
+      // راه‌اندازی اولیه: داشبورد باز است؛ راهنمای ساخت رمز را نشان می‌دهیم
+      panel.hidden = false;
+      qs("#auth-pass-label").textContent = "ساخت رمز داشبورد (حداقل " + d.minPasswordLength + " نویسه)";
+      qs("#auth-msg").innerHTML = "🟢 داشبورد فعلاً باز است — برای قفل‌کردن، همین حالا رمز بسازید (پس از ساخت، بخش‌های کلید/معامله/هشدار/استراتژی قفل می‌شوند).";
+      qs("#auth-code-wrap").hidden = true;
+      qs("#auth-submit").textContent = "ساخت رمز و ورود";
+    } else if(!d.authenticated){
+      panel.hidden = false;
+      qs("#auth-pass-label").textContent = "رمز داشبورد";
+      qs("#auth-msg").innerHTML = "🔒 داشبورد قفل است — برای دیدن کلیدها، معاملهٔ واقعی، هشدارها و استراتژی وارد شوید (بازار عمومی آزاد است).";
+      qs("#auth-code-wrap").hidden = !d.totpEnabled;
+      qs("#auth-submit").textContent = "ورود";
+    } else {
+      panel.hidden = true;
+    }
+    const badge = qs("#auth-badge");
+    badge.hidden = false;
+    if(d.configured && d.authenticated){
+      badge.textContent = "🚪 خروج";
+      badge.onclick = async () => { await fetch("/api/auth/logout", {method:"POST"}); await refreshAuthUI(); };
+    } else {
+      badge.textContent = "🔐 ورود";
+      badge.onclick = () => { panel.hidden = false; qs("#auth-pass").focus(); };
+    }
+  }catch(e){ /* بی‌اهمیت — پنل پیش‌فرض */ }
+}
+async function authSubmit(){
+  const pass = qs("#auth-pass").value;
+  const code = qs("#auth-code-wrap").hidden ? null : qs("#auth-code").value;
+  const body = {password: pass};
+  if(code) body.code = code;
+  const res = await fetch("/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    qs("#auth-msg").innerHTML = `<span class="down">✗ ${esc(String(msg))}</span>`;
+    return;
+  }
+  qs("#auth-pass").value = ""; qs("#auth-code").value = "";
+  await refreshAuthUI();
+  if(typeof loadAlerts === "function") loadAlerts();
+  if(typeof loadMonitor === "function") loadMonitor();
+  if(typeof loadStrategyStatus === "function") loadStrategyStatus();
+}
+qs("#auth-submit").addEventListener("click", authSubmit);
+qs("#auth-pass").addEventListener("keydown", e => { if(e.key === "Enter") authSubmit(); });
+qs("#auth-code").addEventListener("keydown", e => { if(e.key === "Enter") authSubmit(); });
+refreshAuthUI();
+
+// ---------------- پایش خودکار موقعیت‌های استراتژی ----------------
+function monitorRow(p){
+  const chip = p.status === "watching"
+    ? `<span class="alert-info">در پایش</span>`
+    : p.status === "tp_hit" ? `<span class="alert-info">🎯 رسید به حد سود</span>`
+    : p.status === "sl_hit" ? `<span class="alert-warn">🛡 رسید به حد ضرر</span>`
+    : `<span class="alert-warn">بسته‌شده</span>`;
+  const err = p.lastError ? `<br><span class="down" style="font-size:11px">${esc(p.lastError)}</span>` : "";
+  const d = p.lastCheckedAt ? new Date(p.lastCheckedAt).toLocaleTimeString("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}) : "—";
+  return `<tr style="cursor:default">
+    <td><b>${esc(p.symbol)}</b><br><span class="muted" style="font-size:11px">${esc(p.sideFa)} · ${esc(p.interval)}</span></td>
+    <td class="num">${fmt(p.entryPrice)}</td>
+    <td class="num up">${fmt(p.tpPrice)}</td>
+    <td class="num down">${fmt(p.slPrice)}</td>
+    <td class="num">${p.lastValue ? fmt(p.lastValue) : "—"}${err}</td>
+    <td>${chip}<br><span class="muted" style="font-size:11px">${d}</span></td>
+    <td><button class="chip" onclick="deleteMonitor('${p.id}')">خروج از پایش</button></td>
+  </tr>`;
+}
+async function loadMonitor(){
+  try{
+    const data = await api("/api/strategy/monitor");
+    const positions = data.positions || [];
+    qs("#monitor-list").innerHTML = positions.length
+      ? `<table><thead><tr><th>موقعیت</th><th>ورود</th><th>حد سود</th><th>حد ضرر</th><th>آخرین قیمت</th><th>وضعیت</th><th></th></tr></thead><tbody>${positions.map(monitorRow).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">موقعیتی تحت پایش نیست.</p>`;
+    const watching = positions.filter(p => p.status === "watching").length;
+    qs("#monitor-status").textContent = `${positions.length} موقعیت (${watching} در پایش) · پایش پس‌زمینه هر ${Math.round(data.checkIntervalSeconds || 30)} ثانیه`;
+  }catch(e){ qs("#monitor-status").textContent = "خطا در بارگیری پایش: " + e.message; }
+}
+async function checkMonitor(){
+  qs("#monitor-status").textContent = "در حال پایش…";
+  try{
+    const data = await api("/api/strategy/monitor/check", {method:"POST"});
+    qs("#monitor-status").textContent = data.triggered > 0
+      ? `پایش انجام شد — ${data.triggered} رویداد تازه 🔔`
+      : "پایش انجام شد — هنوز به TP/SL نرسیده";
+    await loadMonitor();
+  }catch(e){ qs("#monitor-status").textContent = "خطا: " + e.message; }
+}
+async function deleteMonitor(id){
+  await fetch(`/api/strategy/monitor/${id}`, {method:"DELETE"});
+  await loadMonitor();
+}
+qs("#monitor-check").addEventListener("click", checkMonitor);
+loadMonitor();
+setInterval(loadMonitor, 30000);
+
+
+</script>
+</body>
+</html>

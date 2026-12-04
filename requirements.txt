@@ -1,0 +1,8 @@
+# وابستگی‌های اصلی اجرا
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+httpx>=0.27,<1
+# fastapi 0.165.1 با opentelemetry-api >= 1.46 ناسازگار است (TypeError در
+# fastapi/telemetry/_asgi.py: get_logger) — با نسخهٔ آزمون‌شدهٔ 1.45.3 پین شد؛
+# هرگاه fastapi نسخهٔ سازگار منتشر کرد، این پین را بردارید.
+opentelemetry-api==1.45.3

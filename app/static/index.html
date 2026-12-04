@@ -95,6 +95,27 @@ td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 .status-pill.CANCELED,.status-pill.REJECTED{color:var(--down);border-color:rgba(239,68,68,.5)}
 .paper-cancel{background:none;border:1px solid rgba(239,68,68,.4);color:var(--down);border-radius:6px;padding:2px 8px;cursor:pointer;font-family:inherit;font-size:11px}
 #paper-reset{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 10px;cursor:pointer;font-family:inherit;font-size:11.5px;margin-top:8px}
+.tools-panel{background:rgba(239,68,68,.05);border:1px solid rgba(239,68,68,.35)}
+.keys-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+@media(max-width:760px){.keys-grid{grid-template-columns:1fr}}
+.key-field label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.key-field input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:12.5px;direction:ltr;text-align:left}
+.key-status{font-size:11.5px;color:var(--muted);margin-top:4px}
+.key-actions{display:flex;gap:8px;margin:8px 0}
+.btn-ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:12px}
+.btn-ghost.danger{border-color:rgba(239,68,68,.4);color:var(--down)}
+.live-banner{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.45);color:#fca5a5;padding:10px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#live-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg);border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:12px;margin-top:10px}
+#live-form input,#live-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#live-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#live-preview{display:none;background:var(--bg);border:1px solid var(--warn);border-radius:10px;padding:12px;margin-top:10px;font-size:12.5px}
+#live-confirm-input{background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;width:200px}
+.btn-live{background:rgba(239,68,68,.15);border:1px solid var(--down);color:var(--down);border-radius:8px;padding:10px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700}
+.btn-live:disabled{opacity:.45;cursor:not-allowed}
+#live-msg{display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12.5px}
+#live-msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:#86efac}
+#live-msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.live-table{margin-top:10px}
 footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -191,6 +212,49 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
       <table><tbody id="paper-history-body"><tr style="cursor:default"><td class="muted">—</td></tr></tbody></table>
       <div id="paper-msg"></div>
       <button id="paper-reset">↺ بازنشانی حساب شبیه‌سازی</button>
+    </div>
+    <div class="panel tools-panel" style="margin-top:12px">
+      <h2>🔑 کلیدها و معاملهٔ واقعی (فقط با تأیید دستی)</h2>
+      <div class="live-banner">⛔ <b>هشدار:</b> این بخش سفارش <b>واقعی</b> روی حساب صرافی شما ثبت می‌کند. کلیدها فقط در فایل محلی <span style="direction:ltr">data/keys.json</span> (خارج از مخزن git) ذخیره می‌شوند و فقط به صرافی/OpenRouter فرستاده می‌شوند. هر سفارش نیاز به تأیید دستی صریح دارد.</div>
+      <div id="live-status" class="muted" style="font-size:12px;margin-bottom:8px">در حال بررسی وضعیت…</div>
+      <div class="keys-grid">
+        <div class="key-field"><label>کلید OpenRouter (برای تحلیل LLM)</label><input id="key-llm" type="password" placeholder="sk-or-v1-..."><div class="key-status" id="key-status-llmKey"></div></div>
+        <div class="key-field"><label>کلید API صرافی</label><input id="key-exchange" type="password" placeholder="از ok-ex.io/setting/account/api-key"><div class="key-status" id="key-status-exchangeKey"></div></div>
+        <div class="key-field"><label>رمز (Secret) صرافی</label><input id="key-secret" type="password" placeholder="Secret همان کلید"><div class="key-status" id="key-status-exchangeSecret"></div></div>
+      </div>
+      <div class="key-actions">
+        <button class="btn-ghost" id="keys-save">💾 ذخیرهٔ کلیدها</button>
+        <button class="btn-ghost danger" id="keys-clear">🗑 حذف همهٔ کلیدها از فایل</button>
+        <button class="btn-ghost" id="live-balances-btn">💳 موجودی واقعی</button>
+        <button class="btn-ghost" id="live-orders-btn">📋 سفارش‌های باز</button>
+      </div>
+      <div id="live-data"></div>
+      <div id="live-form" hidden>
+        <div><label>نماد</label><input id="live-symbol" value="BTC-USDT"></div>
+        <div><label>نوع</label>
+          <select id="live-type">
+            <option value="LIMIT">LIMIT</option>
+            <option value="MARKET">MARKET (به‌صورت لیمیت قابل‌اجرا)</option>
+            <option value="STOP_LIMIT">STOP_LIMIT</option>
+            <option value="STOP_MARKET">STOP_MARKET</option>
+          </select>
+        </div>
+        <div><label>جهت</label>
+          <select id="live-side"><option value="buy">خرید</option><option value="sell">فروش</option></select>
+        </div>
+        <div><label>مقدار (ارز پایه)</label><input id="live-qty" placeholder="0.001"></div>
+        <div><label>قیمت لیمیت</label><input id="live-price" placeholder="فقط LIMIT/STOP_LIMIT"></div>
+        <div><label>قیمت توقف</label><input id="live-stop" placeholder="فقط STOP_*"></div>
+        <div style="grid-column:1/-1"><button class="btn-ghost" id="live-preview-btn" style="width:100%">🔍 اعتبارسنجی و پیش‌نمایش سفارش واقعی</button></div>
+      </div>
+      <div id="live-preview">
+        <div id="live-preview-body"></div>
+        <p>برای ثبت نهایی بنویسید: <b style="color:var(--down)">تایید</b></p>
+        <input id="live-confirm-input" placeholder="تایید" autocomplete="off">
+        <button class="btn-live" id="live-submit-btn" disabled>⛔ ثبت نهایی سفارش واقعی</button>
+        <button class="btn-ghost" id="live-cancel-preview">انصراف</button>
+      </div>
+      <div id="live-msg"></div>
     </div>
     <p id="disclaimer"></p>
   </section>
@@ -604,6 +668,162 @@ async function loadPaper(){
 
 qs("#paper-submit").addEventListener("click", placePaper);
 qs("#paper-reset").addEventListener("click", resetPaper);
+
+// ---------------- کلیدها و معاملهٔ واقعی ----------------
+const liveState = { preview: null };
+
+function liveMsg(text, ok){
+  const el = qs("#live-msg");
+  el.className = ok ? "ok" : "err";
+  el.textContent = text;
+  setTimeout(() => { if(el.textContent === text) el.className = ""; }, 8000);
+}
+
+function renderKeyStatus(s){
+  const item = (which, elId) => {
+    const k = s[which] || {};
+    qs(elId).textContent = k.set ? `✅ تنظیم‌شده (${k.source === "env" ? "محیط" : "فایل"}) — ${k.masked}` : "— تنظیم نشده";
+    qs(elId).style.color = k.set ? "var(--up)" : "var(--muted)";
+  };
+  item("llmKey", "#key-status-llmKey");
+  item("exchangeKey", "#key-status-exchangeKey");
+  item("exchangeSecret", "#key-status-exchangeSecret");
+}
+
+async function loadLiveStatus(){
+  try{
+    const s = await api("/api/keys/status");
+    renderKeyStatus(s);
+    const st = await api("/api/live/status");
+    const el = qs("#live-status");
+    if(st.demo){
+      el.innerHTML = "⚠️ در حالت نمایشی، معاملهٔ واقعی مطلقاً غیرفعال است (کلید هم پذیرفته نمی‌شود).";
+      qs("#live-form").hidden = true;
+    }else if(st.available){
+      el.innerHTML = "🟢 معاملهٔ واقعی فعال است — فقط با تأیید دستی «تایید» در هر سفارش. " + esc(st.marketsNote);
+      qs("#live-form").hidden = false;
+    }else if(st.exchangeKeysSet){
+      el.textContent = "کلید صرافی تنظیم شده اما سرویس معامله در دسترس نیست.";
+    }else{
+      el.textContent = "معاملهٔ واقعی غیرفعال — برای فعال‌سازی، کلید و رمز صرافی را ذخیره کنید (کلید نیاز به IP مجاز در پنل صرافی دارد).";
+    }
+  }catch(_){ qs("#live-status").textContent = "وضعیت نامشخص."; }
+}
+
+async function saveKeys(){
+  const body = {};
+  if(qs("#key-llm").value.trim()) body.llmKey = qs("#key-llm").value.trim();
+  if(qs("#key-exchange").value.trim()) body.exchangeKey = qs("#key-exchange").value.trim();
+  if(qs("#key-secret").value.trim()) body.exchangeSecret = qs("#key-secret").value.trim();
+  if(!Object.keys(body).length){ liveMsg("مقداری برای ذخیره وارد نکردید.", false); return; }
+  try{
+    const res = await fetch("/api/keys", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    qs("#key-llm").value = ""; qs("#key-exchange").value = ""; qs("#key-secret").value = "";
+    liveMsg("کلیدها ذخیره شدند (فایل محلی، خارج از مخزن).", true);
+    loadLiveStatus(); loadLLMStatus();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function clearKeys(){
+  if(!confirm("همهٔ کلیدهای ذخیره‌شده در فایل محلی حذف شوند؟")) return;
+  try{
+    const res = await fetch("/api/keys/all", {method: "DELETE"});
+    if(!res.ok) throw new Error(res.status);
+    liveMsg("کلیدها از فایل محلی حذف شدند (متغیر محیطی پاک نمی‌شود).", true);
+    loadLiveStatus(); loadLLMStatus();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function loadLiveBalances(){
+  try{
+    const res = await fetch("/api/live/balances");
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    qs("#live-data").innerHTML = `<div class="bal-chips" style="margin-top:8px">${(data.balances || []).map(b =>
+      `<div class="bal-chip">${esc(b.asset)}: <b>${fmt(b.balance)}</b>${Number(b.frozen) > 0 ? ` <span class="muted">(قفل: ${fmt(b.frozen)})</span>` : ""}</div>`).join("") || '<div class="bal-chip muted">موجودی خالی</div>'}</div>`;
+  }catch(e){ qs("#live-data").innerHTML = `<div class="muted" style="font-size:12px;margin-top:8px">خطا: ${esc(e.message)}</div>`; }
+}
+
+async function loadLiveOrders(){
+  try{
+    const res = await fetch("/api/live/orders");
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const rows = (data.open || []).map(o =>
+      `<tr style="cursor:default"><td class="num">${esc(o.id || o.orderId || "")}</td><td class="sym">${esc(o.symbol)}</td><td>${esc(o.side)}</td><td>${esc(o.type)}</td><td class="num">${fmt(o.quantity)}</td><td><button class="paper-cancel live-cancel" data-id="${esc(o.id || o.orderId || "")}">لغو</button></td></tr>`).join("")
+      || `<tr style="cursor:default"><td colspan="6" class="muted">سفارش بازی وجود ندارد</td></tr>`;
+    qs("#live-data").innerHTML = `<table class="live-table"><thead><tr><th>شناسه</th><th>نماد</th><th>جهت</th><th>نوع</th><th>مقدار</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    qs("#live-data").querySelectorAll(".live-cancel").forEach(btn => btn.onclick = () => cancelLive(btn.dataset.id));
+  }catch(e){ qs("#live-data").innerHTML = `<div class="muted" style="font-size:12px;margin-top:8px">خطا: ${esc(e.message)}</div>`; }
+}
+
+async function cancelLive(orderId){
+  const word = prompt("لغو سفارش واقعی " + orderId + " — برای تأیید بنویسید: تایید");
+  if(word === null) return;
+  try{
+    const res = await fetch("/api/live/orders/cancel", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({symbol: qs("#live-symbol").value.trim() || "BTC-USDT", orderId, confirm: word})});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    liveMsg("سفارش لغو شد.", true); loadLiveOrders();
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+async function previewLive(){
+  const body = {
+    symbol: qs("#live-symbol").value.trim().toUpperCase(),
+    side: qs("#live-side").value,
+    type: qs("#live-type").value,
+    qty: qs("#live-qty").value.trim(),
+  };
+  if(body.type === "LIMIT" || body.type === "STOP_LIMIT") body.price = qs("#live-price").value.trim();
+  if(body.type === "STOP_LIMIT" || body.type === "STOP_MARKET") body.stopPrice = qs("#live-stop").value.trim();
+  try{
+    const res = await fetch("/api/live/preview", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    liveState.preview = body;
+    qs("#live-preview-body").innerHTML =
+      `<b>${esc(data.symbol)}</b> — ${data.side === "buy" ? "خرید" : "فروش"} ${esc(data.type)}<br>
+       مقدار: <b class="num">${fmt(data.qty)}</b> ${esc(data.symbol.split("-")[0])}
+       ${data.price ? ` · قیمت: <b class="num">${fmt(data.price)}</b>` : ""}
+       ${data.stopPrice ? ` · توقف: <b class="num">${fmt(data.stopPrice)}</b>` : ""}
+       ${data.marketableCap ? ` · سقف لیمیت قابل‌اجرا: <b class="num">${fmt(data.marketableCap)}</b>` : ""}
+       ${data.notionalHint ? ` · ارزش تقریبی: <b class="num">${fmt(data.notionalHint)}</b> ${esc(data.quote)}` : ""}<br>
+       <span style="color:var(--down)">${esc(data.warning)}</span>`;
+    qs("#live-preview").style.display = "block";
+    qs("#live-submit-btn").disabled = true;
+  }catch(e){ qs("#live-preview").style.display = "none"; liveMsg("اعتبارسنجی رد شد: " + e.message, false); }
+}
+
+async function submitLive(){
+  const word = qs("#live-confirm-input").value.trim();
+  if(!liveState.preview) return;
+  try{
+    const res = await fetch("/api/live/order", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({...liveState.preview, confirm: word})});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const ex = data.exchange || {};
+    liveMsg(`✅ سفارش واقعی ثبت شد — شناسهٔ صرافی: ${esc(ex.id || ex.orderId || "؟")}`, true);
+    qs("#live-preview").style.display = "none";
+    liveState.preview = null;
+  }catch(e){ liveMsg("خطا: " + e.message, false); }
+}
+
+qs("#keys-save").addEventListener("click", saveKeys);
+qs("#keys-clear").addEventListener("click", clearKeys);
+qs("#live-balances-btn").addEventListener("click", loadLiveBalances);
+qs("#live-orders-btn").addEventListener("click", loadLiveOrders);
+qs("#live-preview-btn").addEventListener("click", previewLive);
+qs("#live-submit-btn").addEventListener("click", submitLive);
+qs("#live-cancel-preview").addEventListener("click", () => { qs("#live-preview").style.display = "none"; liveState.preview = null; });
+qs("#live-confirm-input").addEventListener("input", () => {
+  qs("#live-submit-btn").disabled = qs("#live-confirm-input").value.trim() !== "تایید";
+});
+qs("#live-confirm-input").addEventListener("keydown", e => { if(e.key === "Enter") submitLive(); });
 document.querySelectorAll(".side-btn").forEach(btn => btn.onclick = () => {
   document.querySelectorAll(".side-btn").forEach(x => x.classList.remove("active"));
   btn.classList.add("active");
@@ -629,6 +849,7 @@ window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandle
   try{ state.meta = await api("/api/meta"); }catch(_){}
   applyMeta();
   loadLLMStatus();
+  loadLiveStatus();
   await loadTickers();
   loadPaper();
   setInterval(loadTickers, 15000);

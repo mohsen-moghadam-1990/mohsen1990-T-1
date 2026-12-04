@@ -11,6 +11,8 @@ ENV_VARS = (
     "OKEX_LLM_TIMEOUT_SECONDS",
     "OKEX_LLM_MAX_TOKENS",
     "OKEX_LLM_TEMPERATURE",
+    "OKEX_KEYS_PATH",
+    "OKEX_LIVE_AUDIT_PATH",
 )
 
 
@@ -22,9 +24,9 @@ def test_defaults(monkeypatch):
     assert s.demo is False
     assert s.timeout_seconds == 15.0
     assert s.min_request_interval == 0.5
-    assert s.llm_base_url == "https://api.openai.com/v1"
+    assert s.llm_base_url == "https://openrouter.ai/api/v1"
     assert s.llm_api_key == ""
-    assert s.llm_model == "gpt-4o-mini"
+    assert s.llm_model == "openrouter/auto"
     assert s.llm_timeout_seconds == 60.0
     assert s.llm_max_tokens == 1600
     assert s.llm_temperature == 0.2

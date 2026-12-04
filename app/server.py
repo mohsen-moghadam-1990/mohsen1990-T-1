@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from . import __version__
 from .agents.pipeline import run_deep_analysis
@@ -23,11 +23,14 @@ from .client import INTERVALS, OkexClient
 from .common import InvalidSymbolError, OkexError, normalize_symbol
 from .config import get_settings
 from .demo import DemoProvider
+from .keys import KEY_EXCHANGE_API, KEY_EXCHANGE_SECRET, KEY_LLM, RuntimeKeyStore
+from .live import CONFIRM_WORD, LiveOrderRejected, LiveOrderService
 from .llm.client import LLMClient, LLMError, MockLLMClient, OpenAICompatibleClient
 from .models import Candle, OrderBook, Pair, Ticker, Trade
 from .paper.engine import PaperEngine
 from .paper.models import PaperOrderRejected
 from .paper.store import PaperStore
+from .trade import OkexTradeClient, TradeError
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -80,6 +83,33 @@ def get_paper_engine(
     )
 
 
+def get_trade_client(provider: MarketProvider = Depends(get_provider)) -> OkexTradeClient | None:
+    """کلاینت معاملهٔ واقعی — فقط وقتی کلید/رمز صرافی از محیط یا فایل زمان اجرا موجود باشد."""
+    if provider.demo:
+        return None  # حالت نمایشی: هیچ کلاینت معامله‌ای ساخته نمی‌شود
+    keys = get_runtime_keys()
+    api_key, _ = keys.resolve(KEY_EXCHANGE_API)
+    api_secret, _ = keys.resolve(KEY_EXCHANGE_SECRET)
+    if not api_key or not api_secret:
+        return None
+    return OkexTradeClient(
+        api_key=api_key,
+        api_secret=api_secret,
+        base_url=get_settings().base_url,
+        timeout=get_settings().timeout_seconds,
+    )
+
+
+def get_live_service(
+    provider: MarketProvider = Depends(get_provider),
+    trade: OkexTradeClient | None = Depends(get_trade_client),
+) -> LiveOrderService | None:
+    """سرویس معاملهٔ واقعی با تأیید دستی — در حالت نمایشی یا بدون کلید، None."""
+    if trade is None or provider.demo:
+        return None
+    return LiveOrderService(trade, provider, get_settings().live_audit_path)
+
+
 app = FastAPI(title="OK-EX Market Viewer (read-only)", version=__version__)
 
 
@@ -96,8 +126,15 @@ async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse
 
 @app.exception_handler(PaperOrderRejected)
 async def paper_rejected_handler(request: Request, exc: PaperOrderRejected) -> JSONResponse:
-    """سفارش شبیه‌سازی نقض شرایط واقعی صرافی کرده است (مثل ردّ سفارش واقعی)."""
+    """سفارش شبیه‌سازی/واقعی نقض شرایط صرافی یا محافظ تأیید کرده است."""
     return JSONResponse(status_code=400, content={"detail": exc.message})
+
+
+@app.exception_handler(TradeError)
+async def trade_error_handler(request: Request, exc: TradeError) -> JSONResponse:
+    """خطای مسیر معاملهٔ واقعی (امضا/شبکه/پاسخ صرافی) — پیام صرافی حفظ می‌شود."""
+    status = 400 if (exc.http_status or 500) < 500 else 502
+    return JSONResponse(status_code=status, content={"detail": str(exc)})
 
 
 @app.get("/", include_in_schema=False)
@@ -168,18 +205,25 @@ def api_candles(
 
 
 @lru_cache(maxsize=1)
-def get_llm_client() -> LLMClient | None:
-    """انتخاب سرویس LLM بر اساس تنظیمات: حالت نمایشی → شبیه‌ساز؛ با کلید → سازگار با OpenAI؛ وگرنه هیچ.
+def get_runtime_keys() -> RuntimeKeyStore:
+    """ذخیره‌گاه کلیدهای زمان اجرا (فایل محلی gitignore-شده؛ مسیر از تنظیمات)."""
+    return RuntimeKeyStore(get_settings().keys_path)
 
-    کلید فقط از متغیر محیطی خوانده می‌شود و هرگز در پاسخ‌ها/لاگ‌ها بازنمی‌گردد.
+
+def get_llm_client() -> LLMClient | None:
+    """انتخاب سرویس LLM: حالت نمایشی → شبیه‌ساز؛ کلید از محیط یا فایل زمان اجرا → OpenRouter/سازگار با OpenAI.
+
+    کلید هرگز در پاسخ‌ها/لاگ‌ها بازنمی‌گردد. کلید زمان اجرا را کاربر در داشبورد وارد
+    می‌کند و در فایل محلی ذخیره می‌شود؛ متغیر محیطی اولویت دارد.
     """
     settings = get_settings()
     if settings.demo:
         return MockLLMClient()
-    if settings.llm_api_key:
+    key, _source = get_runtime_keys().resolve(KEY_LLM)
+    if key:
         return OpenAICompatibleClient(
             base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key,
+            api_key=key,
             model=settings.llm_model,
             timeout_seconds=settings.llm_timeout_seconds,
             max_tokens=settings.llm_max_tokens,
@@ -337,3 +381,189 @@ def api_paper_refresh(engine: PaperEngine = Depends(get_paper_engine)) -> dict[s
 def api_paper_reset(engine: PaperEngine = Depends(get_paper_engine)) -> dict[str, Any]:
     """بازنشانی کامل حساب شبیه‌سازی به موجودی اولیه."""
     return engine.reset()
+
+
+# ---------------- کلیدهای زمان اجرا (از ورودی کاربر در داشبورد/CLI) ----------------
+
+
+class KeysRequest(BaseModel):
+    """بدنهٔ ذخیرهٔ کلیدها — مقادیر خالی یعنی «تغییری نکن»؛ فیلد ناشناخته ممنوع."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    llmKey: str | None = None
+    exchangeKey: str | None = None
+    exchangeSecret: str | None = None
+
+
+@app.get("/api/keys/status")
+def api_keys_status() -> dict[str, Any]:
+    """وضعیت پوشیدهٔ کلیدها — هیچ مقدار کامل بازنمی‌گرداند."""
+    return get_runtime_keys().status()
+
+
+@app.post("/api/keys")
+def api_keys_save(body: KeysRequest) -> dict[str, Any]:
+    """ذخیرهٔ کلیدهای داده‌شده در فایل زمان اجرا (gitignore-شده، دسترسی ۰۶۰۰)."""
+    store = get_runtime_keys()
+    try:
+        sources = store.save(
+            {
+                KEY_LLM: body.llmKey,
+                KEY_EXCHANGE_API: body.exchangeKey,
+                KEY_EXCHANGE_SECRET: body.exchangeSecret,
+            }
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"saved": True, "sources": sources, "status": store.status()}
+
+
+@app.delete("/api/keys/{which}")
+def api_keys_delete(which: str) -> dict[str, Any]:
+    """حذف کلید از فایل زمان اجرا (متغیر محیطی از این مسیر پاک نمی‌شود)."""
+    if which not in (KEY_LLM, KEY_EXCHANGE_API, KEY_EXCHANGE_SECRET, "all"):
+        raise HTTPException(status_code=400, detail="کلید ناشناخته")
+    store = get_runtime_keys()
+    store.delete(which)
+    return {"deleted": which, "status": store.status()}
+
+
+# ---------------- معاملهٔ واقعی اسپات — فقط با تأیید دستی صریح ----------------
+
+
+class LiveOrderRequest(BaseModel):
+    """بدنهٔ سفارش واقعی — confirm باید دقیقاً واژهٔ تأیید باشد."""
+
+    symbol: str
+    side: str
+    type: str
+    qty: str | float
+    price: str | float | None = None
+    stopPrice: str | float | None = None
+    confirm: str = ""
+
+
+class LiveCancelRequest(BaseModel):
+    symbol: str
+    orderId: str
+    confirm: str = ""
+
+
+@app.get("/api/live/status")
+def api_live_status(
+    provider: MarketProvider = Depends(get_provider),
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """وضعیت معاملهٔ واقعی: کلیدها، حالت نمایشی، واژهٔ تأیید."""
+    keys = get_runtime_keys().status()
+    return {
+        "available": service is not None,
+        "demo": provider.demo,
+        "exchangeKeysSet": bool(keys[KEY_EXCHANGE_API]["set"] and keys[KEY_EXCHANGE_SECRET]["set"]),
+        "confirmWord": CONFIRM_WORD,
+        "marketsNote": (
+            "سفارش MARKET به‌صورت لیمیت قابل‌اجرا از بهترین قیمت دفتر زنده ارسال می‌شود "
+            "(واحد MARKET در مستندات صرافی مبهم است؛ الگوی کانکتور بررسی‌شده)."
+        ),
+    }
+
+
+@app.post("/api/live/preview")
+def api_live_preview(
+    body: LiveOrderRequest,
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """اعتبارسنجی کامل سفارش واقعی بدون ارسال — برای نمایش به کاربر پیش از تأیید."""
+    if service is None:
+        raise HTTPException(
+            status_code=503, detail="معاملهٔ واقعی فعال نیست — ابتدا کلید صرافی را وارد کنید"
+        )
+    try:
+        return service.preview(
+            body.symbol,
+            body.side,
+            body.type,
+            str(body.qty),
+            str(body.price) if body.price is not None else None,
+            str(body.stopPrice) if body.stopPrice is not None else None,
+        )
+    except LiveOrderRejected:
+        raise
+    except TradeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/live/order")
+def api_live_order(
+    body: LiveOrderRequest,
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """ثبت سفارش واقعی اسپات — فقط با تأیید دستی صریح (confirm = واژهٔ تأیید)."""
+    if service is None:
+        raise HTTPException(
+            status_code=503, detail="معاملهٔ واقعی فعال نیست — ابتدا کلید صرافی را وارد کنید"
+        )
+    try:
+        return service.execute(
+            body.symbol,
+            body.side,
+            body.type,
+            str(body.qty),
+            str(body.price) if body.price is not None else None,
+            str(body.stopPrice) if body.stopPrice is not None else None,
+            confirm=body.confirm,
+        )
+    except LiveOrderRejected:
+        raise
+    except TradeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/live/orders/cancel")
+def api_live_cancel(
+    body: LiveCancelRequest,
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """لغو سفارش واقعی — فقط با تأیید دستی صریح."""
+    if service is None:
+        raise HTTPException(status_code=503, detail="معاملهٔ واقعی فعال نیست")
+    try:
+        return service.cancel(body.symbol, body.orderId, confirm=body.confirm)
+    except LiveOrderRejected:
+        raise
+    except TradeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/live/balances")
+def api_live_balances(
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """موجودی واقعی حساب صرافی (فقط‌خواندنی)."""
+    if service is None:
+        raise HTTPException(
+            status_code=503, detail="معاملهٔ واقعی فعال نیست — ابتدا کلید صرافی را وارد کنید"
+        )
+    try:
+        return service.balances_view()
+    except TradeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/live/orders")
+def api_live_orders(
+    symbol: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    service: LiveOrderService | None = Depends(get_live_service),
+) -> dict[str, Any]:
+    """سفارش‌های باز + تاریخچهٔ سفارش‌های واقعی صرافی."""
+    if service is None:
+        raise HTTPException(
+            status_code=503, detail="معاملهٔ واقعی فعال نیست — ابتدا کلید صرافی را وارد کنید"
+        )
+    try:
+        return service.orders_view(symbol, limit)
+    except (TradeError, LiveOrderRejected) as exc:
+        status = 400 if isinstance(exc, LiveOrderRejected) else 502
+        raise HTTPException(status_code=status, detail=str(exc)) from exc

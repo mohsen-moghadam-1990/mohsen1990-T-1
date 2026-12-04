@@ -16,8 +16,10 @@ from .client import BASE_URL, PUBLIC_THROTTLE_PER_MIN
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_MIN_REQUEST_INTERVAL = 60.0 / PUBLIC_THROTTLE_PER_MIN
 
-DEFAULT_LLM_BASE_URL = "https://api.openai.com/v1"
-DEFAULT_LLM_MODEL = "gpt-4o-mini"
+# سرویس LLM — پیش‌فرض OpenRouter (طبق انتخاب کاربر؛ مستندات رسمی OpenRouter):
+# https://openrouter.ai/api/v1 + Authorization Bearer + مدل به شکل author/slug
+DEFAULT_LLM_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_LLM_MODEL = "openrouter/auto"
 DEFAULT_LLM_TIMEOUT_SECONDS = 60.0
 DEFAULT_LLM_MAX_TOKENS = 1600
 DEFAULT_LLM_TEMPERATURE = 0.2
@@ -28,6 +30,10 @@ DEFAULT_PAPER_STATE_PATH = "data/paper_state.json"
 DEFAULT_PAPER_START_USDT = Decimal("1000")
 DEFAULT_PAPER_START_IRT = Decimal("500000000")
 MAX_PAPER_FEE_PCT = 100.0
+
+# کلیدهای زمان اجرا و حسابرسی معاملهٔ واقعی — همگی داخل gitignore-شدهٔ data/
+DEFAULT_KEYS_PATH = "data/keys.json"
+DEFAULT_LIVE_AUDIT_PATH = "data/live_audit.jsonl"
 
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
@@ -86,6 +92,9 @@ class Settings:
     paper_state_path: str = DEFAULT_PAPER_STATE_PATH
     paper_start_usdt: Decimal = DEFAULT_PAPER_START_USDT
     paper_start_irt: Decimal = DEFAULT_PAPER_START_IRT
+    # کلیدهای زمان اجرا (فایل محلی gitignore-شده) + حسابرسی معاملهٔ واقعی
+    keys_path: str = DEFAULT_KEYS_PATH
+    live_audit_path: str = DEFAULT_LIVE_AUDIT_PATH
 
 
 def load_settings() -> Settings:
@@ -105,6 +114,8 @@ def load_settings() -> Settings:
         paper_state_path=(os.environ.get("OKEX_PAPER_STATE_PATH", "") or DEFAULT_PAPER_STATE_PATH),
         paper_start_usdt=_env_decimal("OKEX_PAPER_START_USDT", DEFAULT_PAPER_START_USDT),
         paper_start_irt=_env_decimal("OKEX_PAPER_START_IRT", DEFAULT_PAPER_START_IRT),
+        keys_path=(os.environ.get("OKEX_KEYS_PATH", "") or DEFAULT_KEYS_PATH),
+        live_audit_path=(os.environ.get("OKEX_LIVE_AUDIT_PATH", "") or DEFAULT_LIVE_AUDIT_PATH),
     )
 
 

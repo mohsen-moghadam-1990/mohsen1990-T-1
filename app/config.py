@@ -1,7 +1,7 @@
 """تنظیمات پروژه — همهٔ پیکربندی از متغیرهای محیطی خوانده می‌شود (شیوهٔ ۱۲فاکتور).
 
-هیچ مقدار محرمانه‌ای در این فایل یا مخزن نگه داشته نمی‌شود؛ در مراحل بعدی، کلید API
-فقط از متغیر محیطی خوانده خواهد شد و هرگز داخل کد یا مخزن قرار نمی‌گیرد.
+هیچ مقدار محرمانه‌ای در این فایل یا مخزن نگه داشته نمی‌شود؛ کلید API صرافی و کلید
+سرویس LLM فقط از متغیرهای محیطی خوانده می‌شوند و هرگز داخل کد یا مخزن قرار نمی‌گیرند.
 """
 
 from __future__ import annotations
@@ -15,9 +15,15 @@ from .client import BASE_URL, PUBLIC_THROTTLE_PER_MIN
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_MIN_REQUEST_INTERVAL = 60.0 / PUBLIC_THROTTLE_PER_MIN
 
+DEFAULT_LLM_BASE_URL = "https://api.openai.com/v1"
+DEFAULT_LLM_MODEL = "gpt-4o-mini"
+DEFAULT_LLM_TIMEOUT_SECONDS = 60.0
+DEFAULT_LLM_MAX_TOKENS = 1600
+DEFAULT_LLM_TEMPERATURE = 0.2
 
-def _env_float(name: str, default: float) -> float:
-    """خواندن عدد اعشاری از محیط؛ مقدار نامعتبر یا غیرمثبت → پیش‌فرض."""
+
+def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
+    """خواندن عدد اعشاری از محیط؛ مقدار نامعتبر یا کمتر از حداقل → پیش‌فرض."""
     raw = os.environ.get(name, "").strip()
     if not raw:
         return default
@@ -25,17 +31,36 @@ def _env_float(name: str, default: float) -> float:
         value = float(raw)
     except ValueError:
         return default
-    return value if value > 0 else default
+    return value if value >= minimum else default
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    """خواندن عدد صحیح از محیط؛ مقدار نامعتبر یا کمتر از حداقل → پیش‌فرض."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= minimum else default
 
 
 @dataclass(frozen=True)
 class Settings:
-    """تنظیمات اجرایی برنامه."""
+    """تنظیمات اجرایی برنامه (صرافی + سرویس LLM)."""
 
     base_url: str = BASE_URL
     demo: bool = False
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     min_request_interval: float = DEFAULT_MIN_REQUEST_INTERVAL
+    # سرویس LLM — کلید فقط از متغیر محیطی خوانده می‌شود و هرگز ذخیره/لاگ نمی‌شود
+    llm_base_url: str = DEFAULT_LLM_BASE_URL
+    llm_api_key: str = ""
+    llm_model: str = DEFAULT_LLM_MODEL
+    llm_timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS
+    llm_max_tokens: int = DEFAULT_LLM_MAX_TOKENS
+    llm_temperature: float = DEFAULT_LLM_TEMPERATURE
 
 
 def load_settings() -> Settings:
@@ -45,6 +70,12 @@ def load_settings() -> Settings:
         demo=os.environ.get("OKEX_DEMO", "").strip() == "1",
         timeout_seconds=_env_float("OKEX_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS),
         min_request_interval=_env_float("OKEX_MIN_REQUEST_INTERVAL", DEFAULT_MIN_REQUEST_INTERVAL),
+        llm_base_url=(os.environ.get("OKEX_LLM_BASE_URL", "") or DEFAULT_LLM_BASE_URL).rstrip("/"),
+        llm_api_key=os.environ.get("OKEX_LLM_API_KEY", "").strip(),
+        llm_model=(os.environ.get("OKEX_LLM_MODEL", "") or DEFAULT_LLM_MODEL).strip(),
+        llm_timeout_seconds=_env_float("OKEX_LLM_TIMEOUT_SECONDS", DEFAULT_LLM_TIMEOUT_SECONDS),
+        llm_max_tokens=_env_int("OKEX_LLM_MAX_TOKENS", DEFAULT_LLM_MAX_TOKENS),
+        llm_temperature=_env_float("OKEX_LLM_TEMPERATURE", DEFAULT_LLM_TEMPERATURE, minimum=0.0),
     )
 
 

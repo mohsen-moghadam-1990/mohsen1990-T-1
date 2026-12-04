@@ -1,6 +1,9 @@
 # ابزارهای توسعهٔ پروژهٔ تحلیل اوکی‌اکسچنج — اجرا: make help
 
-.PHONY: help install test lint format typecheck check run run-demo live-check
+.PHONY: help install test lint format typecheck check run run-demo live-check deep
+
+SYM ?= BTC-USDT
+INT ?= 1h
 
 help:
 	@echo "install     نصب وابستگی‌های اصلی و توسعه"
@@ -12,6 +15,7 @@ help:
 	@echo "run         اجرای داشبورد با دادهٔ واقعی (پورت ۸۰۰۰)"
 	@echo "run-demo    اجرای داشبورد در حالت نمایشی (OKEX_DEMO=1)"
 	@echo "live-check  بررسی زندهٔ اتصال فقط‌خواندنی به صرافی"
+	@echo "deep        گزارش تحلیل عمیق: make deep SYM=BTC-USDT INT=4h"
 
 install:
 	pip install -r requirements.txt -r requirements-dev.txt
@@ -40,3 +44,6 @@ run-demo:
 
 live-check:
 	python -m tools.live_check
+
+deep:
+	python -m tools.deep_report $(SYM) --interval $(INT)

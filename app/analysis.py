@@ -72,6 +72,32 @@ def book_stats(book: OrderBook, top: int = 10) -> dict[str, Any]:
     }
 
 
+def realized_volatility_pct(closes: Sequence[float], period: int = 20) -> float | None:
+    """انحراف معیار بازده‌های اخیر (٪) — سنجهٔ سادهٔ نوسان محقق‌شده."""
+    if period <= 0 or len(closes) < period + 1:
+        return None
+    window = closes[-(period + 1) :]
+    if any(c <= 0 for c in window):
+        return None
+    returns = [window[i] / window[i - 1] - 1.0 for i in range(1, len(window))]
+    mean = sum(returns) / period
+    variance = sum((r - mean) ** 2 for r in returns) / period
+    return float((variance**0.5) * 100.0)
+
+
+def atr(candles: Sequence[Candle], period: int = 14) -> float | None:
+    """میانگین دامنهٔ واقعی (ATR) — سنجهٔ نوسان بر پایهٔ سقف/کف/بسته‌شدن قبلی."""
+    if period <= 0 or len(candles) < period + 1:
+        return None
+    trs: list[float] = []
+    for i in range(1, len(candles)):
+        high = float(candles[i].high)
+        low = float(candles[i].low)
+        prev_close = float(candles[i - 1].close)
+        trs.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+    return sum(trs[-period:]) / period
+
+
 def summarize(
     symbol: str, ticker: Ticker, book: OrderBook, candles: list[Candle], interval: str
 ) -> dict[str, Any]:

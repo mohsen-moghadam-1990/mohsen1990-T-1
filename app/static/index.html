@@ -55,6 +55,21 @@ td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 #notes li{margin-bottom:4px}
 #disclaimer{color:#64748b;font-size:11px;margin-top:10px}
 #detail-error,#market-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:12.5px}
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0}
+.sig{display:inline-block;margin:2px 4px;padding:3px 8px;border-radius:6px;background:var(--panel);border:1px solid var(--line);font-size:11.5px}
+.md-report{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:10px;line-height:1.9;font-size:13.5px;overflow-x:auto}
+.md-report h1{font-size:17px;color:var(--accent);margin:14px 0 8px}
+.md-report h2{font-size:15px;color:var(--accent);margin:14px 0 6px}
+.md-report h3{font-size:13.5px;margin:10px 0 4px}
+.md-report table{margin:8px 0}
+.md-report th,.md-report td{border:1px solid var(--line);padding:5px 8px;font-size:12.5px}
+.md-report blockquote{border-inline-start:3px solid var(--warn);margin:8px 0;padding:4px 12px;color:var(--warn);font-size:12.5px}
+.md-report code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;direction:ltr;display:inline-block}
+#deep-btn{font-size:13px;padding:8px 16px}
+#deep-btn:disabled{opacity:.5;cursor:not-allowed}
+#deep-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:12.5px}
+#deep-progress{margin-top:8px}
+#deep-report{margin-top:6px}
 footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -104,6 +119,14 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
         <h2>معاملات اخیر</h2>
         <table><tbody id="trades-body"></tbody></table>
       </div>
+    </div>
+    <div class="panel" style="background:var(--panel2);margin-top:12px">
+      <h2>🤖 تحلیل عمیق با عامل‌های LLM</h2>
+      <div id="llm-status" class="muted" style="font-size:12px;margin-bottom:8px">در حال بررسی وضعیت سرویس LLM…</div>
+      <button id="deep-btn" class="chip" disabled>اجرای تحلیل عمیق (۳ عامل تخصصی + گزارش نهایی)</button>
+      <div id="deep-progress" hidden class="muted">⏳ در حال اجرا… سه عامل روی دادهٔ بازار کار می‌کنند و سپس گزارش جمع‌بندی می‌شود (معمولاً ۳۰ تا ۱۲۰ ثانیه).</div>
+      <div id="deep-error"></div>
+      <div id="deep-report"></div>
     </div>
     <p id="disclaimer"></p>
   </section>
@@ -181,8 +204,108 @@ function select(sym){
   state.selected = sym;
   state.lastCandles = null;
   qs("#detail-panel").hidden = false;
+  qs("#deep-report").innerHTML = "";
+  qs("#deep-error").style.display = "none";
   renderTickers();
   loadDetail();
+}
+
+function escInline(s){
+  return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderMD(md){
+  const lines = String(md || "").replace(/\r/g, "").split("\n");
+  let html = "", inUL = false, table = [];
+  const flushUL = () => { if(inUL){ html += "</ul>"; inUL = false; } };
+  const flushTable = () => {
+    if(table.length){
+      html += "<table>";
+      table.forEach((row, ri) => { html += "<tr>" + row.map(c => (ri===0?"<th>":"<td>")+c+(ri===0?"</th>":"</td>")).join("") + "</tr>"; });
+      html += "</table>"; table = [];
+    }
+  };
+  for(const raw of lines){
+    const line = raw.replace(/\s+$/, "");
+    if(/^\s*\|.*\|\s*$/.test(line)){
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(c => escInline(c.trim()));
+      if(cells.every(c => /^:?-{2,}:?$/.test(c.replace(/<[^>]+>/g, "")))) continue;
+      table.push(cells); continue;
+    }
+    flushTable();
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    if(h){ flushUL(); const lvl = Math.min(h[1].length + 1, 5); html += `<h${lvl}>${escInline(h[2])}</h${lvl}>`; continue; }
+    const bq = line.match(/^>\s?(.*)$/);
+    if(bq){ flushUL(); html += `<blockquote>${escInline(bq[1])}</blockquote>`; continue; }
+    const li = line.match(/^\s*[-*]\s+(.*)$/);
+    if(li){ if(!inUL){ html += "<ul>"; inUL = true; } html += `<li>${escInline(li[1])}</li>`; continue; }
+    if(/^\s*```/.test(line)) continue;
+    if(!line.trim()){ flushUL(); continue; }
+    flushUL(); html += `<p>${escInline(line)}</p>`;
+  }
+  flushUL(); flushTable();
+  return html;
+}
+
+async function loadLLMStatus(){
+  const el = qs("#llm-status"), btn = qs("#deep-btn");
+  try{
+    const s = await api("/api/llm-status");
+    if(s.configured){
+      el.innerHTML = s.demo
+        ? "حالت نمایشی: خروجی با «شبیه‌ساز LLM» ساخته می‌شود (تحلیل واقعی نیست)."
+        : `مدل: <b>${esc(s.model)}</b> · سرویس: <span style="direction:ltr">${esc(s.baseUrl)}</span> · کلید از متغیر محیطی (هرگز ذخیره نمی‌شود)`;
+      btn.disabled = false;
+    } else {
+      el.textContent = "سرویس LLM تنظیم نشده — OKEX_LLM_API_KEY و OKEX_LLM_MODEL را در محیط تنظیم کنید (کلید هرگز در مخزن ذخیره نمی‌شود).";
+      btn.disabled = true;
+    }
+  }catch(_){ el.textContent = "وضعیت سرویس LLM نامشخص است."; btn.disabled = true; }
+}
+
+async function runDeep(){
+  if(!state.selected) return;
+  const btn = qs("#deep-btn"), prog = qs("#deep-progress"), err = qs("#deep-error");
+  btn.disabled = true; prog.hidden = false; err.style.display = "none";
+  qs("#deep-report").innerHTML = "";
+  try{
+    const res = await fetch(`/api/deep-analysis/${state.selected}?interval=${state.interval}`, {method: "POST"});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status + " " + res.statusText);
+    renderDeep(data);
+  }catch(e){
+    err.style.display = "block"; err.textContent = "خطا در تحلیل عمیق: " + e.message;
+  }finally{ btn.disabled = false; prog.hidden = true; }
+}
+
+function renderDeep(r){
+  const out = qs("#deep-report");
+  const dirIcon = {bullish: "▲", bearish: "▼", neutral: "■"};
+  const demoBanner = r.demo
+    ? `<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--warn);padding:8px 12px;border-radius:8px;margin:10px 0;font-size:12.5px">⚠️ این گزارش در حالت نمایشی با «شبیه‌ساز LLM» تولید شده است — روی سیستم خودتان با کلید واقعی اجرا کنید تا تحلیل واقعی ببینید.</div>`
+    : "";
+  const fallbackBanner = r.reportStatus !== "ok"
+    ? `<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#fca5a5;padding:8px 12px;border-radius:8px;margin:10px 0;font-size:12.5px">عامل جمع‌بندی پاسخ نداد؛ گزارش قاعده‌محور جایگزین نشان داده می‌شود.</div>`
+    : "";
+  const cards = (r.findings || []).map(f => {
+    const sigs = (f.signals || []).map(s =>
+      `<span class="sig ${s.direction === "bullish" ? "up" : s.direction === "bearish" ? "down" : "flat"}">${dirIcon[s.direction] || "■"} ${esc(s.text)}</span>`).join(" ");
+    const statusBadge = f.status !== "ok" ? ` · <span class="down">ناموفق</span>` : (f.confidence != null ? ` · اطمینان: <b>${fmt(f.confidence)}٪</b>` : "");
+    return `<div class="card">
+      <div class="t">${esc(f.title)}${statusBadge}</div>
+      <div style="font-size:12.5px;margin:6px 0">${esc(f.summary || f.error || "")}</div>
+      <div style="font-size:12px">${sigs}</div>
+      ${(f.risks && f.risks.length) ? `<ul style="font-size:12px;color:var(--muted);margin:6px 0 0;padding-inline-start:16px">${f.risks.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    </div>`;
+  }).join("");
+  out.innerHTML = demoBanner + fallbackBanner +
+    `<div class="agent-grid">${cards}</div>` +
+    `<div class="md-report">${renderMD(r.reportMd)}</div>` +
+    `<div style="margin-top:10px"><a class="chip" id="deep-download" download="${esc(r.symbol)}-${esc(r.interval)}-deep-report.md">⬇️ دانلود گزارش (Markdown)</a></div>`;
+  const blob = new Blob([r.reportMd || ""], {type: "text/markdown;charset=utf-8"});
+  qs("#deep-download").href = URL.createObjectURL(blob);
 }
 
 function renderIntervals(){
@@ -297,6 +420,7 @@ function drawChart(canvas, candles){
 }
 
 qs("#search").addEventListener("input", renderTickers);
+qs("#deep-btn").addEventListener("click", runDeep);
 document.querySelectorAll(".chip[data-quote]").forEach(ch => ch.onclick = () => {
   document.querySelectorAll(".chip[data-quote]").forEach(x => x.classList.remove("active"));
   ch.classList.add("active");
@@ -309,6 +433,7 @@ window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandle
   renderIntervals();
   try{ state.meta = await api("/api/meta"); }catch(_){}
   applyMeta();
+  loadLLMStatus();
   await loadTickers();
   setInterval(loadTickers, 15000);
   setInterval(() => { if(state.selected) loadDetail(); }, 7000);

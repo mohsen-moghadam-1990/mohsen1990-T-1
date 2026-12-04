@@ -16,11 +16,13 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
+from .agents.pipeline import run_deep_analysis
 from .analysis import summarize
 from .client import INTERVALS, OkexClient
 from .common import InvalidSymbolError, OkexError, normalize_symbol
 from .config import get_settings
 from .demo import DemoProvider
+from .llm.client import LLMClient, LLMError, MockLLMClient, OpenAICompatibleClient
 from .models import Candle, OrderBook, Pair, Ticker, Trade
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -132,6 +134,72 @@ def api_candles(
     sym = normalize_symbol(symbol)
     candles = provider.candles(sym, interval, limit)
     return {"symbol": sym, "interval": interval, "candles": [c.to_dict() for c in candles]}
+
+
+@lru_cache(maxsize=1)
+def get_llm_client() -> LLMClient | None:
+    """انتخاب سرویس LLM بر اساس تنظیمات: حالت نمایشی → شبیه‌ساز؛ با کلید → سازگار با OpenAI؛ وگرنه هیچ.
+
+    کلید فقط از متغیر محیطی خوانده می‌شود و هرگز در پاسخ‌ها/لاگ‌ها بازنمی‌گردد.
+    """
+    settings = get_settings()
+    if settings.demo:
+        return MockLLMClient()
+    if settings.llm_api_key:
+        return OpenAICompatibleClient(
+            base_url=settings.llm_base_url,
+            api_key=settings.llm_api_key,
+            model=settings.llm_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_tokens=settings.llm_max_tokens,
+            temperature=settings.llm_temperature,
+        )
+    return None
+
+
+@app.get("/api/llm-status")
+def api_llm_status(llm: LLMClient | None = Depends(get_llm_client)) -> dict[str, Any]:
+    settings = get_settings()
+    demo_llm = llm is not None and isinstance(llm, MockLLMClient)
+    return {
+        "configured": llm is not None,
+        "demo": demo_llm,
+        "model": llm.model if llm else None,
+        "baseUrl": llm.base_url if llm else None,
+        "apiKeySet": bool(settings.llm_api_key),
+    }
+
+
+@app.post("/api/deep-analysis/{symbol}")
+def api_deep_analysis(
+    symbol: str,
+    interval: str = Query("1h"),
+    candles: int = Query(300, ge=50, le=500),
+    provider: MarketProvider = Depends(get_provider),
+    llm: LLMClient | None = Depends(get_llm_client),
+) -> dict[str, Any]:
+    """تحلیل عمیق چند‌عاملی یک نماد (تکنیکال، جریان سفارش، ریسک) + گزارش نهایی."""
+    if interval not in INTERVALS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"بازهٔ نامعتبر «{interval}»؛ بازه‌های مجاز: {', '.join(INTERVALS)}",
+        )
+    if llm is None:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "سرویس LLM تنظیم نشده است. متغیرهای محیطی OKEX_LLM_API_KEY و OKEX_LLM_MODEL را تنظیم کنید؛ "
+                "کلید فقط از محیط خوانده می‌شود و هرگز در مخزن ذخیره نمی‌شود."
+            ),
+        )
+    sym = normalize_symbol(symbol)
+    try:
+        report = run_deep_analysis(provider, llm, sym, interval=interval, candles_limit=candles)
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except OkexError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return report.to_dict()
 
 
 @app.get("/api/analysis/{symbol}")

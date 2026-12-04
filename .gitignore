@@ -10,5 +10,9 @@ venv/
 .env.*
 *.key
 
+# گزارش‌های ذخیره‌شدهٔ محلی
+data/
+reports/
+
 # متفرقه
 .DS_Store

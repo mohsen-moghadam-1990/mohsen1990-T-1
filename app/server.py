@@ -8,6 +8,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -18,6 +23,12 @@ from pydantic import BaseModel, ConfigDict
 
 from . import __version__
 from .agents.pipeline import run_deep_analysis
+from .alerts import (
+    ALERT_KIND_LABELS_FA,
+    AlertStore,
+    new_alert_rule,
+    run_alert_check,
+)
 from .analysis import summarize
 from .client import INTERVALS, OkexClient
 from .common import InvalidSymbolError, OkexError, normalize_symbol
@@ -69,6 +80,12 @@ def get_paper_store() -> PaperStore:
     return PaperStore(get_settings().paper_state_path)
 
 
+@lru_cache(maxsize=1)
+def get_alert_store() -> AlertStore:
+    """ذخیره‌گاه هشدارهای محلی (فایل gitignore-شدهٔ data/alerts.json؛ مسیر از تنظیمات)."""
+    return AlertStore(get_settings().alerts_path)
+
+
 def get_paper_engine(
     provider: MarketProvider = Depends(get_provider),
     store: PaperStore = Depends(get_paper_store),
@@ -111,7 +128,44 @@ def get_live_service(
     return LiveOrderService(trade, provider, get_settings().live_audit_path)
 
 
-app = FastAPI(title="OK-EX Market Viewer (read-only)", version=__version__)
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """چرخهٔ حیات سرور — حلقهٔ پایش هشدارها را در پس‌زمینه اجرا و در پایان قطع می‌کند.
+
+    پایش هشدار فقط GET عمومی می‌زند و هیچ سفارشی نمی‌سازد؛ دورهٔ آن با
+    OKEX_ALERT_INTERVAL_SECONDS تنظیم می‌شود (۰ = غیرفعال).
+    """
+    watcher = asyncio.create_task(_alert_watch_loop())
+    yield
+    watcher.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await watcher
+
+
+def _alert_watch_provider() -> MarketProvider:
+    """منبع دادهٔ حلقهٔ پس‌زمینه — بدون Depends؛ همان منطق get_provider."""
+    settings = get_settings()
+    if settings.demo:
+        return DemoProvider()
+    return OkexClient(
+        base_url=settings.base_url,
+        timeout=settings.timeout_seconds,
+        min_request_interval=settings.min_request_interval,
+    )
+
+
+async def _alert_watch_loop() -> None:
+    """حلقهٔ پس‌زمینهٔ هشدارها — خطاها فقط نادیده/ثبت می‌شوند (هرگز سفارش)."""
+    while True:
+        interval = get_settings().alert_interval_seconds
+        await asyncio.sleep(interval if interval > 0 else 30.0)
+        if interval <= 0:
+            continue
+        with contextlib.suppress(Exception):
+            run_alert_check(_alert_watch_provider(), get_alert_store())
+
+
+app = FastAPI(title="OK-EX Market Viewer (read-only)", version=__version__, lifespan=lifespan)
 
 
 @app.exception_handler(OkexError)
@@ -600,3 +654,99 @@ def api_derivatives_risk(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OkexError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+# ---------------- هشدارها و پایش بازار — فقط‌خواندنی (بدون سفارش) ----------------
+
+
+class AlertCreateRequest(BaseModel):
+    """بدنهٔ ساخت هشدار — همان فیلدهای new_alert_rule (نام‌های camelCase برای UI)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    kind: str
+    threshold: str
+    side: str = "long"
+    leverage: int = 10
+    interval: str = "1h"
+    oneShot: bool = True
+
+
+@app.get("/api/alerts")
+def api_alerts_list(store: AlertStore = Depends(get_alert_store)) -> dict[str, Any]:
+    """همهٔ قواعد و رویدادهای هشدار + برچسب فارسی انواع (فقط‌خواندنی)."""
+    return {
+        "readOnly": True,
+        "checkIntervalSeconds": get_settings().alert_interval_seconds,
+        "kinds": ALERT_KIND_LABELS_FA,
+        "rules": [r.to_dict() for r in store.list_rules()],
+        "events": [e.to_dict() for e in reversed(store.list_events()[-50:])],
+    }
+
+
+@app.post("/api/alerts")
+def api_alerts_create(
+    body: AlertCreateRequest,
+    store: AlertStore = Depends(get_alert_store),
+) -> dict[str, Any]:
+    """ساخت قاعدهٔ هشدار جدید — ورودی نامعتبر ۴۰۰ می‌دهد؛ هیچ سفارشی ساخته نمی‌شود."""
+    try:
+        rule = new_alert_rule(
+            body.symbol,
+            body.kind,
+            body.threshold,
+            body.side,
+            body.leverage,
+            body.interval,
+            body.oneShot,
+        )
+        store.add_rule(rule)
+    except (ValueError, OkexError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"rule": rule.to_dict(), "readOnly": True}
+
+
+@app.patch("/api/alerts/{rule_id}")
+def api_alerts_toggle(
+    rule_id: str,
+    enabled: bool = Query(...),
+    store: AlertStore = Depends(get_alert_store),
+) -> dict[str, Any]:
+    """فعال/غیرفعال‌کردن یک قاعده."""
+    for rule in store.list_rules():
+        if rule.id == rule_id:
+            rule.enabled = enabled
+            store.update_rule(rule)
+            return {"rule": rule.to_dict(), "readOnly": True}
+    raise HTTPException(status_code=404, detail=f"قاعدهٔ {rule_id} یافت نشد")
+
+
+@app.delete("/api/alerts/{rule_id}")
+def api_alerts_delete(rule_id: str, store: AlertStore = Depends(get_alert_store)) -> dict[str, Any]:
+    """حذف یک قاعدهٔ هشدار (رویدادهای گذشته می‌مانند)."""
+    try:
+        deleted = store.delete_rule(rule_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"قاعدهٔ {rule_id} یافت نشد")
+    return {"deleted": True, "id": rule_id}
+
+
+@app.post("/api/alerts/check")
+def api_alerts_check(
+    provider: MarketProvider = Depends(get_provider),
+    store: AlertStore = Depends(get_alert_store),
+) -> dict[str, Any]:
+    """یک دور پایش بلافاصله — قواعد فعال را روی دادهٔ عمومی می‌سنجد (بدون سفارش)."""
+    try:
+        events = run_alert_check(provider, store)
+    except (ValueError, OkexError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "checkedAt": int(time.time() * 1000),
+        "triggered": len(events),
+        "events": [e.to_dict() for e in events],
+        "readOnly": True,
+    }

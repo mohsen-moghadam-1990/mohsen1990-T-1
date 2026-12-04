@@ -130,6 +130,18 @@ td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 .risk-کم{background:rgba(34,197,94,.15);color:var(--up)}
 #deriv-notes{font-size:12.5px;color:var(--muted);margin-top:8px;padding-inline-start:18px}
 footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
+#alert-panel{background:var(--panel2)}
+#alert-banner{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.35);color:var(--up);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#alert-form{display:grid;grid-template-columns:1.2fr 1.4fr .8fr .8fr .8fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:900px){#alert-form{grid-template-columns:1fr 1fr}}
+#alert-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#alert-form input,#alert-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#alert-rules table,#alert-events table{font-size:12.5px}
+.alert-level{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;display:inline-block}
+.alert-info{background:rgba(56,189,248,.15);color:var(--accent)}
+.alert-warn{background:rgba(245,158,11,.18);color:var(--warn)}
+.alert-error{background:rgba(239,68,68,.18);color:var(--down)}
+#alert-actions{display:flex;gap:8px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -284,6 +296,26 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
       <p id="deriv-disclaimer" style="font-size:11.5px;color:#64748b"></p>
     </div>
     <p id="disclaimer"></p>
+  </section>
+  <section class="panel" id="alert-panel" style="margin-top:12px">
+    <h2>🔔 هشدارها و پایش بازار (فقط‌خواندنی)</h2>
+    <div id="alert-banner">✅ <b>الگوی واقعی:</b> سطح‌بندی رویداد و پنجرهٔ حذف تکرار ۵ دقیقه‌ای از نمونهٔ متن‌باز بررسی‌شدهٔ همین ایده (gisoo-trader) گرفته شده و قواعد فقط روی <b>دادهٔ عمومی اسپات</b> سنجیده می‌شوند. هشدار هرگز سفارش نمی‌سازد؛ فقط رویداد محلی ثبت می‌کند. قاعدهٔ یک‌بارمصرف پس از هشدار خودکار غیرفعال می‌شود.</div>
+    <div id="alert-form">
+      <div><label>نماد</label><input id="alert-symbol" value="BTC-USDT"></div>
+      <div><label>نوع هشدار</label><select id="alert-kind"></select></div>
+      <div><label>آستانه</label><input id="alert-threshold" placeholder="مثلاً 100000"></div>
+      <div id="alert-side-wrap"><label>جهت (لیکویید)</label><select id="alert-side"><option value="long">لانگ</option><option value="short">شورت</option></select></div>
+      <div id="alert-lev-wrap"><label>اهرم (لیکویید)</label><select id="alert-leverage"></select></div>
+    </div>
+    <div id="alert-actions">
+      <button class="btn-ghost" id="alert-add" style="border-color:var(--accent);color:var(--accent)">➕ افزودن هشدار</button>
+      <button class="btn-ghost" id="alert-check">🔍 بررسی الان</button>
+      <span class="muted" id="alert-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="alert-rules"><p class="muted" style="font-size:12.5px">قاعده‌ای ثبت نشده است.</p></div>
+    <h3 style="font-size:13.5px;margin:14px 0 6px">رویدادهای اخیر</h3>
+    <div id="alert-events"><p class="muted" style="font-size:12.5px">رویدادی ثبت نشده است.</p></div>
+    <p class="muted" style="font-size:11px;margin:10px 0 0">پایش پس‌زمینه هر دورهٔ تنظیم‌شده (پیش‌فرض ۳۰ ثانیه) اجرا می‌شود؛ رویدادها فقط در فایل محلی data/alerts.json ذخیره می‌شوند.</p>
   </section>
 </main>
 <footer>مرحلهٔ ۱ — اتصال فقط‌خواندنی · API عمومی: sapi.ok-ex.io · بدون کلید، بدون سفارش · مستندات: docs.ok-ex.io</footer>
@@ -919,6 +951,116 @@ window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandle
   setInterval(loadTickers, 15000);
   setInterval(() => { if(state.selected) loadDetail(); }, 7000);
   setInterval(loadPaper, 8000);
+})();
+</html>
+<script>
+// ---------------- هشدارها و پایش بازار (فقط‌خواندنی) ----------------
+const ALERT_KINDS = {
+  price_above: {fa: "قیمت بالای آستانه برود", liq: false},
+  price_below: {fa: "قیمت زیر آستانه برود", liq: false},
+  change_pct_above: {fa: "تغییر ۲۴ساعته بالای آستانه", liq: false},
+  change_pct_below: {fa: "تغییر ۲۴ساعته زیر آستانه", liq: false},
+  liq_distance_below: {fa: "فاصله تا لیکویید کمتر از حد", liq: true},
+};
+function tsFa(ts){ if(!ts) return "—"; const d = new Date(ts); return d.toLocaleTimeString("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}); }
+function alertRow(r){
+  const kindFa = (ALERT_KINDS[r.kind]||{}).fa || r.kind;
+  const statusChip = r.enabled
+    ? `<span class="alert-info">فعال</span>`
+    : `<span class="alert-warn">غیرفعال</span>`;
+  const valueStr = r.lastValue ? esc(r.lastValue) : "—";
+  const errStr = r.lastError ? `<span class="down" style="font-size:11px">${esc(r.lastError)}</span>` : "";
+  const thStr = esc(r.threshold) + (r.kind.startsWith("change_pct") || r.kind === "liq_distance_below" ? "٪" : "");
+  const detail = r.kind === "liq_distance_below" ? ` · ${r.side === "long" ? "لانگ" : "شورت"} ${r.leverage}x` : "";
+  return `<tr style="cursor:default">
+    <td><b>${esc(r.symbol)}</b>${detail}</td>
+    <td>${esc(kindFa)}</td>
+    <td class="num">${thStr}</td>
+    <td>${statusChip}</td>
+    <td class="num">${valueStr} ${errStr}</td>
+    <td class="num">${tsFa(r.lastCheckedAt)}</td>
+    <td>
+      <button class="chip" onclick="toggleAlert('${r.id}', ${r.enabled ? "false" : "true"})">${r.enabled ? "غیرفعال" : "فعال"}</button>
+      <button class="chip" onclick="deleteAlert('${r.id}')">حذف</button>
+    </td>
+  </tr>`;
+}
+async function loadAlerts(){
+  try{
+    const data = await api("/api/alerts");
+    const rules = data.rules || [];
+    const events = data.events || [];
+    qs("#alert-rules").innerHTML = rules.length
+      ? `<table><thead><tr><th>نماد</th><th>نوع</th><th>آستانه</th><th>وضعیت</th><th>آخرین مقدار</th><th>آخرین بررسی</th><th></th></tr></thead><tbody>${rules.map(alertRow).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">قاعده‌ای ثبت نشده است.</p>`;
+    qs("#alert-events").innerHTML = events.length
+      ? `<table><tbody>${events.map(ev => `<tr style="cursor:default">
+           <td><span class="alert-level alert-${esc(ev.level)}">${ev.level === "info" ? "اطلاع" : ev.level === "warn" ? "هشدار" : "خطا"}</span></td>
+           <td><b>${esc(ev.title)}</b><br><span class="muted" style="font-size:11.5px">${esc(ev.body)}</span></td>
+           <td class="num muted" style="font-size:11.5px">${tsFa(ev.ts)}</td>
+         </tr>`).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">رویدادی ثبت نشده است.</p>`;
+    qs("#alert-status").textContent = `پایش: هر ${Math.round(data.checkIntervalSeconds || 30)} ثانیه · ${rules.length} قاعده · ${events.length} رویداد`;
+  }catch(e){
+    qs("#alert-status").textContent = "خطا در بارگیری هشدارها: " + e.message;
+  }
+}
+async function addAlert(){
+  const kind = qs("#alert-kind").value;
+  const body = {
+    symbol: qs("#alert-symbol").value.trim().toUpperCase(),
+    kind: kind,
+    threshold: qs("#alert-threshold").value.trim(),
+    oneShot: true,
+  };
+  if(ALERT_KINDS[kind] && ALERT_KINDS[kind].liq){
+    body.side = qs("#alert-side").value;
+    body.leverage = Number(qs("#alert-leverage").value);
+  }
+  const res = await fetch("/api/alerts", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    qs("#alert-status").textContent = "خطا: " + msg; return;
+  }
+  qs("#alert-status").textContent = "قاعده ثبت شد ✅";
+  qs("#alert-threshold").value = "";
+  await loadAlerts();
+}
+async function toggleAlert(id, enabled){
+  await fetch(`/api/alerts/${id}?enabled=${enabled}`, {method:"PATCH"});
+  await loadAlerts();
+}
+async function deleteAlert(id){
+  await fetch(`/api/alerts/${id}`, {method:"DELETE"});
+  await loadAlerts();
+}
+async function checkAlerts(){
+  qs("#alert-status").textContent = "در حال بررسی…";
+  try{
+    const data = await api("/api/alerts/check", {method:"POST"});
+    qs("#alert-status").textContent = data.triggered > 0
+      ? `بررسی انجام شد — ${data.triggered} هشدار تازه 🔔`
+      : "بررسی انجام شد — هشدار تازه‌ای نبود";
+    await loadAlerts();
+  }catch(e){ qs("#alert-status").textContent = "خطا: " + e.message; }
+}
+(function initAlerts(){
+  const sel = qs("#alert-kind");
+  sel.innerHTML = Object.entries(ALERT_KINDS).map(([k, v]) => `<option value="${k}">${v.fa}</option>`).join("");
+  const lev = qs("#alert-leverage");
+  lev.innerHTML = [2,3,5,10,25,50,75,100,125,150].map(l => `<option value="${l}" ${l===10?"selected":""}>${l}x</option>`).join("");
+  function syncFields(){
+    const liq = ALERT_KINDS[sel.value] && ALERT_KINDS[sel.value].liq;
+    qs("#alert-side-wrap").style.display = liq ? "" : "none";
+    qs("#alert-lev-wrap").style.display = liq ? "" : "none";
+  }
+  sel.addEventListener("change", syncFields); syncFields();
+  qs("#alert-add").addEventListener("click", addAlert);
+  qs("#alert-check").addEventListener("click", checkAlerts);
+  qs("#alert-symbol").addEventListener("keydown", e => { if(e.key === "Enter") addAlert(); });
+  qs("#alert-threshold").addEventListener("keydown", e => { if(e.key === "Enter") addAlert(); });
+  loadAlerts();
+  setInterval(loadAlerts, 30000);
 })();
 </script>
 </body>

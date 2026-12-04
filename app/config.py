@@ -35,6 +35,11 @@ MAX_PAPER_FEE_PCT = 100.0
 DEFAULT_KEYS_PATH = "data/keys.json"
 DEFAULT_LIVE_AUDIT_PATH = "data/live_audit.jsonl"
 
+# هشدارهای بازار — فایل محلی gitignore-شده + دورهٔ پایش پس‌زمینه (۰ = غیرفعال)
+DEFAULT_ALERTS_PATH = "data/alerts.json"
+DEFAULT_ALERT_INTERVAL_SECONDS = 30.0
+MIN_ALERT_INTERVAL_SECONDS = 10.0
+
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
     """خواندن عدد اعشاری از محیط؛ مقدار نامعتبر یا کمتر از حداقل → پیش‌فرض."""
@@ -95,6 +100,9 @@ class Settings:
     # کلیدهای زمان اجرا (فایل محلی gitignore-شده) + حسابرسی معاملهٔ واقعی
     keys_path: str = DEFAULT_KEYS_PATH
     live_audit_path: str = DEFAULT_LIVE_AUDIT_PATH
+    # هشدارهای بازار — پایش پس‌زمینهٔ فقط‌خواندنی (۰ = غیرفعال)
+    alerts_path: str = DEFAULT_ALERTS_PATH
+    alert_interval_seconds: float = DEFAULT_ALERT_INTERVAL_SECONDS
 
 
 def load_settings() -> Settings:
@@ -116,6 +124,16 @@ def load_settings() -> Settings:
         paper_start_irt=_env_decimal("OKEX_PAPER_START_IRT", DEFAULT_PAPER_START_IRT),
         keys_path=(os.environ.get("OKEX_KEYS_PATH", "") or DEFAULT_KEYS_PATH),
         live_audit_path=(os.environ.get("OKEX_LIVE_AUDIT_PATH", "") or DEFAULT_LIVE_AUDIT_PATH),
+        alerts_path=(os.environ.get("OKEX_ALERTS_PATH", "") or DEFAULT_ALERTS_PATH),
+        alert_interval_seconds=(
+            0.0
+            if os.environ.get("OKEX_ALERT_INTERVAL_SECONDS", "").strip() == "0"
+            else _env_float(
+                "OKEX_ALERT_INTERVAL_SECONDS",
+                DEFAULT_ALERT_INTERVAL_SECONDS,
+                minimum=MIN_ALERT_INTERVAL_SECONDS,
+            )
+        ),
     )
 
 

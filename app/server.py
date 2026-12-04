@@ -13,6 +13,7 @@ import contextlib
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
@@ -42,6 +43,12 @@ from .models import Candle, OrderBook, Pair, Ticker, Trade
 from .paper.engine import PaperEngine
 from .paper.models import PaperOrderRejected
 from .paper.store import PaperStore
+from .strategy import (
+    StrategyStore,
+    build_proposal,
+    new_kpis,
+    paper_entry_qty,
+)
 from .trade import OkexTradeClient, TradeError
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -84,6 +91,12 @@ def get_paper_store() -> PaperStore:
 def get_alert_store() -> AlertStore:
     """ذخیره‌گاه هشدارهای محلی (فایل gitignore-شدهٔ data/alerts.json؛ مسیر از تنظیمات)."""
     return AlertStore(get_settings().alerts_path)
+
+
+@lru_cache(maxsize=1)
+def get_strategy_store() -> StrategyStore:
+    """ذخیره‌گاه KPIهای استراتژی کاربر (فایل gitignore-شدهٔ data/strategy.json)."""
+    return StrategyStore(get_settings().strategy_path)
 
 
 def get_paper_engine(
@@ -748,5 +761,127 @@ def api_alerts_check(
         "checkedAt": int(time.time() * 1000),
         "triggered": len(events),
         "events": [e.to_dict() for e in events],
+        "readOnly": True,
+    }
+
+
+# ---------------- دستیار استراتژی — ابتدا دو KPI از کاربر، بعد پیشنهاد/اجرا ----------------
+
+
+class StrategyKPIRequest(BaseModel):
+    """هر دو KPI استراتژی که کاربر در صفحهٔ اول وارد می‌کند."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    targetProfitPct: str
+    maxLossPct: str
+
+
+class StrategyRunRequest(BaseModel):
+    """ورودی ساخت پیشنهاد/اجرای شبیه‌سازی — بر اساس KPIهای ذخیره‌شدهٔ کاربر."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    interval: str = "1h"
+    side: str | None = None
+    budgetUsdt: str | None = None
+
+
+@app.get("/api/strategy")
+def api_strategy_status(store: StrategyStore = Depends(get_strategy_store)) -> dict[str, Any]:
+    """وضعیت گیت صفحهٔ اول: آیا کاربر هر دو KPI را وارد کرده؟ مقدارهای فعلی."""
+    kpis = store.get()
+    return {
+        "onboarded": kpis is not None,
+        "kpis": kpis.to_dict() if kpis else None,
+        "kpiLabelsFa": {"targetProfitPct": "سود هدف (٪)", "maxLossPct": "حداکثر ضرر مجاز (٪)"},
+        "readOnly": True,
+    }
+
+
+@app.post("/api/strategy/kpis")
+def api_strategy_kpis_save(
+    body: StrategyKPIRequest, store: StrategyStore = Depends(get_strategy_store)
+) -> dict[str, Any]:
+    """ذخیرهٔ دو KPI صفحهٔ اول — مقدارها را خود کاربر تعیین می‌کند."""
+    try:
+        kpis = new_kpis(body.targetProfitPct, body.maxLossPct)
+        store.save(kpis)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"onboarded": True, "kpis": kpis.to_dict(), "readOnly": True}
+
+
+@app.delete("/api/strategy/kpis")
+def api_strategy_kpis_reset(store: StrategyStore = Depends(get_strategy_store)) -> dict[str, Any]:
+    """بازنشانی KPIها — گیت صفحهٔ اول دوباره ظاهر می‌شود."""
+    return {"cleared": store.clear()}
+
+
+@app.post("/api/strategy/proposal")
+def api_strategy_proposal(
+    body: StrategyRunRequest,
+    store: StrategyStore = Depends(get_strategy_store),
+    provider: MarketProvider = Depends(get_provider),
+) -> dict[str, Any]:
+    """پیشنهاد معامله بر اساس دو KPI کاربر — فقط GET عمومی؛ هیچ سفارشی نمی‌زند."""
+    kpis = store.get()
+    if kpis is None:
+        raise HTTPException(status_code=400, detail="ابتدا در صفحهٔ اول هر دو KPI را وارد کنید")
+    if body.interval not in INTERVALS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"بازهٔ نامعتبر «{body.interval}»؛ بازه‌های مجاز: {', '.join(INTERVALS)}",
+        )
+    budget = None
+    if body.budgetUsdt is not None:
+        try:
+            budget = Decimal(body.budgetUsdt.strip())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="بودجه باید عدد باشد") from exc
+    try:
+        return build_proposal(provider, body.symbol, body.interval, kpis, body.side, budget)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OkexError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/strategy/execute-paper")
+def api_strategy_execute_paper(
+    body: StrategyRunRequest,
+    store: StrategyStore = Depends(get_strategy_store),
+    provider: MarketProvider = Depends(get_provider),
+    engine: PaperEngine = Depends(get_paper_engine),
+) -> dict[str, Any]:
+    """اجرای ورودِ پیشنهاد در شبیه‌سازی (سفارش MARKET مجازی) — هیچ سفارش واقعی نمی‌زند."""
+    kpis = store.get()
+    if kpis is None:
+        raise HTTPException(status_code=400, detail="ابتدا در صفحهٔ اول هر دو KPI را وارد کنید")
+    if body.interval not in INTERVALS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"بازهٔ نامعتبر «{body.interval}»؛ بازه‌های مجاز: {', '.join(INTERVALS)}",
+        )
+    budget = None
+    if body.budgetUsdt is not None:
+        try:
+            budget = Decimal(body.budgetUsdt.strip())
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="بودجه باید عدد باشد") from exc
+    try:
+        proposal = build_proposal(provider, body.symbol, body.interval, kpis, body.side, budget)
+        qty = paper_entry_qty(engine, proposal, budget)
+        paper_side = "buy" if proposal["side"] == "long" else "sell"
+        order = engine.place_order(proposal["symbol"], paper_side, "MARKET", qty)
+    except (ValueError, PaperOrderRejected) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OkexError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "proposal": proposal,
+        "order": order.to_dict(),
+        "note": "ورود در شبیه‌سازی ثبت شد؛ حد سود/حد ضرر فقط پیشنهاد قیمتی‌اند و باید خودتان مدیریت/پایش کنید",
         "readOnly": True,
     }

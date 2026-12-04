@@ -142,6 +142,22 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
 .alert-warn{background:rgba(245,158,11,.18);color:var(--warn)}
 .alert-error{background:rgba(239,68,68,.18);color:var(--down)}
 #alert-actions{display:flex;gap:8px;margin-bottom:10px}
+#kpi-panel{background:linear-gradient(135deg,rgba(56,189,248,.08),rgba(34,197,94,.06));border:1px solid rgba(56,189,248,.35)}
+#kpi-gate{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+@media(max-width:760px){#kpi-gate{grid-template-columns:1fr}}
+#kpi-gate label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#kpi-gate input{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#kpi-summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.kpi-chip{background:var(--bg);border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700}
+#strat-panel{background:var(--panel2)}
+#strat-banner{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);color:var(--accent);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+#strat-form{display:grid;grid-template-columns:1fr .8fr .8fr .8fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+@media(max-width:900px){#strat-form{grid-template-columns:1fr 1fr}}
+#strat-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+#strat-form input,#strat-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+#strat-actions{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#strat-result table{font-size:12.5px}
+.strat-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:12px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -154,6 +170,38 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
 </header>
 <div id="demo-banner" hidden>⚠️ <b>حالت نمایشی:</b> در این محیط دسترسی به sapi.ok-ex.io ممکن نیست؛ همهٔ داده‌ها ساختگی‌اند و فقط برای پیش‌نمایش رابط کاربری. روی سیستم خودتان بدون OKEX_DEMO اجرا کنید تا دادهٔ واقعی ببینید.</div>
 <main>
+  <section class="panel" id="kpi-panel" style="margin-top:12px">
+    <h2>🎯 شروع استراتژی — ابتدا هر دو KPI خود را وارد کنید</h2>
+    <div id="kpi-gate">
+      <div><label>۱) سود هدف — Take Profit (٪)</label><input id="kpi-tp" placeholder="مثلاً 2.5"></div>
+      <div><label>۲) حداکثر ضرر مجاز — Stop Loss (٪)</label><input id="kpi-sl" placeholder="مثلاً 1"></div>
+      <div style="display:flex;align-items:flex-end"><button class="btn-ghost" id="kpi-save" style="width:100%;border-color:var(--accent);color:var(--accent)">✅ ذخیره و شروع</button></div>
+    </div>
+    <div id="kpi-summary" hidden>
+      <span class="kpi-chip" id="kpi-chip-tp">—</span>
+      <span class="kpi-chip" id="kpi-chip-sl">—</span>
+      <button class="chip" id="kpi-edit">ویرایش</button>
+      <button class="chip" id="kpi-reset">بازنشانی</button>
+      <span class="muted" style="font-size:11.5px">این دو مقدار به مکانیزم واقعی صرافی (حد سود/حد ضرر و سفارش توقف) نگاشت می‌شوند.</span>
+    </div>
+    <p class="muted" style="font-size:11.5px;margin:10px 0 0">دستیار بر اساس همین دو شاخص پیشنهاد ورود/خروج می‌سازد؛ مقادیر را خودِ شما تعیین می‌کنید و هر وقت خواستید می‌توانید تغییر دهید.</p>
+  </section>
+  <section class="panel" id="strat-panel" style="margin-top:12px">
+    <h2>🤝 دستیار معاملهٔ برخط — بر اساس استراتژی شما (فقط با تأیید شما)</h2>
+    <div id="strat-banner">🧭 دستیار فقط <b>پیشنهاد</b> می‌سازد (ورود، حد سود، حد ضرر، نسبت پاداش/ریسک و هشدارها). ورود در <b>شبیه‌سازی</b> بی‌درنگ اجرا می‌شود؛ برای سفارش واقعی، پیشنهاد به فرم مرحلهٔ ۴ منتقل می‌شود و ثبت نهایی فقط با واژهٔ دقیق «تایید» خودتان انجام می‌گیرد — دستیار هرگز سفارش واقعی نمی‌زند.</div>
+    <div id="strat-form">
+      <div><label>نماد</label><input id="strat-symbol" value="BTC-USDT"></div>
+      <div><label>بازه</label><select id="strat-interval"><option>1m</option><option>5m</option><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option></select></div>
+      <div><label>جهت (خالی = خودکار EMA21/EMA50)</label><select id="strat-side"><option value="">خودکار</option><option value="long">خرید (لانگ)</option><option value="short">فروش (شورت)</option></select></div>
+      <div><label>بودجهٔ USDT (خالی = ۱۰٪ موجودی مجازی)</label><input id="strat-budget" placeholder="اختیاری"></div>
+    </div>
+    <div id="strat-actions">
+      <button class="btn-ghost" id="strat-build" style="border-color:var(--accent);color:var(--accent)">🎯 ساخت پیشنهاد</button>
+      <button class="btn-ghost" id="strat-paper">🧪 اجرای ورود در شبیه‌سازی</button>
+      <span class="muted" id="strat-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="strat-result"></div>
+  </section>
   <section class="panel">
     <h2>بازارها</h2>
     <div id="market-error"></div>
@@ -318,7 +366,7 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
     <p class="muted" style="font-size:11px;margin:10px 0 0">پایش پس‌زمینه هر دورهٔ تنظیم‌شده (پیش‌فرض ۳۰ ثانیه) اجرا می‌شود؛ رویدادها فقط در فایل محلی data/alerts.json ذخیره می‌شوند.</p>
   </section>
 </main>
-<footer>مرحلهٔ ۱ — اتصال فقط‌خواندنی · API عمومی: sapi.ok-ex.io · بدون کلید، بدون سفارش · مستندات: docs.ok-ex.io</footer>
+<footer>مراحل ۱–۷ کامل · اسپات + شبیه‌سازی + دستیار استراتژی + هشدارها · سفارش واقعی فقط با تأیید دستی «تایید» · API عمومی: sapi.ok-ex.io</footer>
 <script>
 "use strict";
 const qs = (s) => document.querySelector(s);
@@ -1062,6 +1110,113 @@ async function checkAlerts(){
   loadAlerts();
   setInterval(loadAlerts, 30000);
 })();
+// ---------------- گیت KPI + دستیار استراتژی ----------------
+function stratSummary(k){
+  qs("#kpi-chip-tp").textContent = `🎯 سود هدف: ${k.targetProfitPct}٪`;
+  qs("#kpi-chip-sl").textContent = `🛡 حداکثر ضرر: ${k.maxLossPct}٪`;
+  qs("#kpi-gate").hidden = true;
+  qs("#kpi-summary").hidden = false;
+}
+async function loadStrategyStatus(){
+  try{
+    const d = await api("/api/strategy");
+    if(d.onboarded && d.kpis) stratSummary(d.kpis);
+    else { qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true; }
+  }catch(e){ /* گیت پیش‌فرض باز می‌ماند */ }
+}
+async function saveKPIs(){
+  const tp = qs("#kpi-tp").value.trim(), sl = qs("#kpi-sl").value.trim();
+  const res = await fetch("/api/strategy/kpis", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({targetProfitPct: tp, maxLossPct: sl})});
+  if(!res.ok){
+    let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+    alert("خطا در ذخیرهٔ KPIها: " + msg); return;
+  }
+  const d = await res.json();
+  stratSummary(d.kpis);
+  qs("#strat-status").textContent = "استراتژی ذخیره شد ✅ — حالا پیشنهاد بسازید";
+}
+qs("#kpi-save").addEventListener("click", saveKPIs);
+qs("#kpi-tp").addEventListener("keydown", e => { if(e.key === "Enter") saveKPIs(); });
+qs("#kpi-sl").addEventListener("keydown", e => { if(e.key === "Enter") saveKPIs(); });
+qs("#kpi-edit").addEventListener("click", () => { qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true; });
+qs("#kpi-reset").addEventListener("click", async () => {
+  await fetch("/api/strategy/kpis", {method:"DELETE"});
+  qs("#kpi-gate").hidden = false; qs("#kpi-summary").hidden = true;
+  qs("#kpi-tp").value = ""; qs("#kpi-sl").value = "";
+});
+function stratRunBody(){
+  const budget = qs("#strat-budget").value.trim();
+  return {
+    symbol: qs("#strat-symbol").value.trim().toUpperCase() || "BTC-USDT",
+    interval: qs("#strat-interval").value,
+    side: qs("#strat-side").value || null,
+    budgetUsdt: budget || null,
+  };
+}
+function renderProposal(p){
+  const warns = (p.warnings || []).map(w => `<div class="strat-warn">⚠️ ${esc(w)}</div>`).join("");
+  qs("#strat-result").innerHTML = `<table><tbody>
+    <tr style="cursor:default"><td>پیشنهاد</td><td class="num"><b>${esc(p.sideFa)}</b> · ${esc(p.symbol)} · ${esc(p.interval)}</td></tr>
+    <tr style="cursor:default"><td>مبنای جهت</td><td class="num muted" style="font-size:11.5px">${esc(p.trendNote)}</td></tr>
+    <tr style="cursor:default"><td>قیمت ورود (آخرین)</td><td class="num"><b>${fmt(p.entryPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>🎯 حد سود (${p.targetProfitPct}٪)</td><td class="num up"><b>${fmt(p.tpPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>🛡 حد ضرر (${p.maxLossPct}٪)</td><td class="num down"><b>${fmt(p.slPrice)}</b></td></tr>
+    <tr style="cursor:default"><td>نسبت پاداش/ریسک</td><td class="num">${p.rewardRiskRatio}</td></tr>
+    <tr style="cursor:default"><td>ATR14 (${esc(p.interval)})</td><td class="num">${p.atr14 != null ? fmt(p.atr14) + (p.atrPct != null ? ` (${fmt(p.atrPct)}٪)` : "") : "—"}</td></tr>
+    ${p.suggestedQty ? `<tr style="cursor:default"><td>بودجه / مقدار پیشنهادی</td><td class="num">${fmt(p.budgetUsdt)} USDT / ${esc(p.suggestedQty)}</td></tr>` : ""}
+    <tr style="cursor:default"><td>نقشهٔ سفارش حد ضرر</td><td class="num muted" style="font-size:11.5px">${esc(p.guardOrderPlan.stopTypePaper)} در شبیه‌سازی · ${esc(p.guardOrderPlan.stopTypeLive)} در واقعی · تریگر ${fmt(p.guardOrderPlan.stopPrice)}</td></tr>
+  </tbody></table>${warns}
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn-ghost" id="strat-transfer" style="border-color:var(--warn);color:var(--warn)">⤵️ انتقال به فرم سفارش واقعی (فقط با تایید)</button>
+  </div>
+  <p class="muted" style="font-size:11.5px;margin:8px 0 0">${esc(p.disclaimer)}</p>`;
+  qs("#strat-transfer").addEventListener("click", () => transferToLive(p));
+}
+function transferToLive(p){
+  const liveForm = qs("#live-form");
+  if(!liveForm){ alert("فرم سفارش واقعی یافت نشد"); return; }
+  liveForm.hidden = false;
+  qs("#live-symbol").value = p.symbol;
+  qs("#live-side").value = p.side === "long" ? "buy" : "sell";
+  qs("#live-type").value = "LIMIT";
+  if(p.suggestedQty) qs("#live-qty").value = p.suggestedQty;
+  qs("#live-price").value = p.entryPrice;
+  qs("#live-stop").value = p.guardOrderPlan.stopPrice;
+  liveForm.scrollIntoView({behavior:"smooth"});
+  qs("#strat-status").textContent = "پیشنهاد به فرم واقعی منتقل شد — پیش‌نمایش بگیرید و برای ثبت نهایی «تایید» را دقیق بنویسید";
+}
+async function buildProposal(){
+  qs("#strat-status").textContent = "در حال ساخت پیشنهاد…";
+  try{
+    const res = await fetch("/api/strategy/proposal", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(stratRunBody())});
+    if(!res.ok){
+      let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+      qs("#strat-status").textContent = "خطا: " + msg; return;
+    }
+    const p = await res.json();
+    renderProposal(p);
+    qs("#strat-status").textContent = "پیشنهاد آماده است ✅";
+  }catch(e){ qs("#strat-status").textContent = "خطا: " + e.message; }
+}
+async function executePaper(){
+  qs("#strat-status").textContent = "در حال اجرای شبیه‌سازی…";
+  try{
+    const res = await fetch("/api/strategy/execute-paper", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(stratRunBody())});
+    if(!res.ok){
+      let msg = res.status; try{ msg = (await res.json()).detail || msg; }catch(_e){}
+      qs("#strat-status").textContent = "خطا: " + msg; return;
+    }
+    const d = await res.json();
+    renderProposal(d.proposal);
+    qs("#strat-status").textContent = `ورود شبیه‌سازی ثبت شد ✅ (سفارش ${d.order.id ? String(d.order.id).slice(0,8) : ""})`;
+    if(typeof loadPaper === "function") loadPaper();
+  }catch(e){ qs("#strat-status").textContent = "خطا: " + e.message; }
+}
+qs("#strat-build").addEventListener("click", buildProposal);
+qs("#strat-paper").addEventListener("click", executePaper);
+qs("#strat-symbol").addEventListener("keydown", e => { if(e.key === "Enter") buildProposal(); });
+loadStrategyStatus();
+
 </script>
 </body>
 </html>

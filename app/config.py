@@ -40,6 +40,9 @@ DEFAULT_ALERTS_PATH = "data/alerts.json"
 DEFAULT_ALERT_INTERVAL_SECONDS = 30.0
 MIN_ALERT_INTERVAL_SECONDS = 10.0
 
+# دستیار استراتژی — دو KPI کاربر (سود هدف / حداکثر ضرر) در فایل محلی gitignore-شده
+DEFAULT_STRATEGY_PATH = "data/strategy.json"
+
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
     """خواندن عدد اعشاری از محیط؛ مقدار نامعتبر یا کمتر از حداقل → پیش‌فرض."""
@@ -103,6 +106,8 @@ class Settings:
     # هشدارهای بازار — پایش پس‌زمینهٔ فقط‌خواندنی (۰ = غیرفعال)
     alerts_path: str = DEFAULT_ALERTS_PATH
     alert_interval_seconds: float = DEFAULT_ALERT_INTERVAL_SECONDS
+    # دستیار استراتژی — KPIهای کاربر (فایل محلی gitignore-شده)
+    strategy_path: str = DEFAULT_STRATEGY_PATH
 
 
 def load_settings() -> Settings:
@@ -134,6 +139,7 @@ def load_settings() -> Settings:
                 minimum=MIN_ALERT_INTERVAL_SECONDS,
             )
         ),
+        strategy_path=(os.environ.get("OKEX_STRATEGY_PATH", "") or DEFAULT_STRATEGY_PATH),
     )
 
 

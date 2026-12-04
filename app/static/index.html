@@ -70,6 +70,31 @@ td.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
 #deep-error{display:none;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 12px;border-radius:8px;margin-top:10px;font-size:12.5px}
 #deep-progress{margin-top:8px}
 #deep-report{margin-top:6px}
+.paper-banner{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4);color:#86efac;padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px}
+.paper-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+@media(max-width:760px){.paper-grid{grid-template-columns:1fr}}
+.paper-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.paper-form label{font-size:11px;color:var(--muted);display:block;margin-bottom:4px}
+.paper-form input,.paper-form select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 10px;font-family:inherit;font-size:13px;direction:ltr;text-align:left}
+.side-btns{display:flex;gap:6px}
+.side-btn{flex:1;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-family:inherit;font-size:13px}
+.side-btn.buy.active{background:rgba(34,197,94,.15);border-color:var(--up);color:var(--up)}
+.side-btn.sell.active{background:rgba(239,68,68,.15);border-color:var(--down);color:var(--down)}
+#paper-submit{grid-column:1/-1;padding:10px;border-radius:8px;border:1px solid var(--accent);background:rgba(56,189,248,.12);color:var(--accent);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:600}
+#paper-submit:disabled{opacity:.5;cursor:not-allowed}
+.bal-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.bal-chip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px}
+.bal-chip b{font-size:14px;direction:ltr;display:inline-block}
+#paper-holdings table{font-size:12px}
+#paper-msg{display:none;margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12.5px}
+#paper-msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);color:#86efac}
+#paper-msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.status-pill{padding:2px 8px;border-radius:999px;font-size:10.5px;border:1px solid var(--line)}
+.status-pill.OPEN{color:var(--accent);border-color:rgba(56,189,248,.5)}
+.status-pill.FILLED{color:var(--up);border-color:rgba(34,197,94,.5)}
+.status-pill.CANCELED,.status-pill.REJECTED{color:var(--down);border-color:rgba(239,68,68,.5)}
+.paper-cancel{background:none;border:1px solid rgba(239,68,68,.4);color:var(--down);border-radius:6px;padding:2px 8px;cursor:pointer;font-family:inherit;font-size:11px}
+#paper-reset{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:4px 10px;cursor:pointer;font-family:inherit;font-size:11.5px;margin-top:8px}
 footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -127,6 +152,45 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
       <div id="deep-progress" hidden class="muted">⏳ در حال اجرا… سه عامل روی دادهٔ بازار کار می‌کنند و سپس گزارش جمع‌بندی می‌شود (معمولاً ۳۰ تا ۱۲۰ ثانیه).</div>
       <div id="deep-error"></div>
       <div id="deep-report"></div>
+    </div>
+    <div class="panel" style="background:var(--panel2);margin-top:12px" id="paper-panel">
+      <h2>🧪 شبیه‌سازی معامله (Paper Trading)</h2>
+      <div class="paper-banner">🧪 <b>شبیه‌سازی محلی:</b> هیچ سفارش واقعی به صرافی ارسال نمی‌شود؛ پر شدن سفارش‌ها فقط با <b>دادهٔ عمومی زندهٔ بازار</b> (دفتر سفارش/تیکر) شبیه‌سازی می‌شود و محدودیت‌های واقعی هر جفت (تیک قیمت/مقدار، حد ناتینال، انواع سفارش) از صرافی اعمال می‌شود.</div>
+      <div class="bal-chips" id="paper-balances"><span class="muted" style="font-size:12px">در حال بارگیری حساب شبیه‌سازی…</span></div>
+      <div class="paper-grid">
+        <div class="paper-form">
+          <div style="grid-column:1/-1"><label>نماد</label><input id="paper-symbol" value="BTC-USDT"></div>
+          <div style="grid-column:1/-1"><label>جهت</label>
+            <div class="side-btns">
+              <button class="side-btn buy active" data-side="buy">خرید</button>
+              <button class="side-btn sell" data-side="sell">فروش</button>
+            </div>
+          </div>
+          <div><label>نوع سفارش</label>
+            <select id="paper-type">
+              <option value="LIMIT">LIMIT</option>
+              <option value="MARKET">MARKET</option>
+              <option value="STOP_LIMIT">STOP_LIMIT</option>
+              <option value="STOP_MARKET">STOP_MARKET</option>
+            </select>
+          </div>
+          <div><label>مقدار (ارز پایه)</label><input id="paper-qty" placeholder="0.01"></div>
+          <div><label>قیمت لیمیت</label><input id="paper-price" placeholder="فقط برای LIMIT"></div>
+          <div><label>قیمت توقف</label><input id="paper-stop" placeholder="فقط برای STOP_*"></div>
+          <button id="paper-submit">ثبت سفارش شبیه‌سازی</button>
+        </div>
+        <div id="paper-holdings">
+          <table><thead><tr><th>دارایی</th><th>مقدار</th><th>قیمت</th><th>ارزش</th><th>PnL باز</th></tr></thead>
+          <tbody id="paper-holdings-body"><tr style="cursor:default"><td colspan="5" class="muted">—</td></tr></tbody></table>
+          <div id="paper-pnl" class="muted" style="font-size:12px;margin-top:8px"></div>
+        </div>
+      </div>
+      <h2 style="margin-top:6px">سفارش‌های باز</h2>
+      <table><tbody id="paper-open-body"><tr style="cursor:default"><td class="muted">—</td></tr></tbody></table>
+      <h2 style="margin-top:10px">تاریخچهٔ سفارش‌ها</h2>
+      <table><tbody id="paper-history-body"><tr style="cursor:default"><td class="muted">—</td></tr></tbody></table>
+      <div id="paper-msg"></div>
+      <button id="paper-reset">↺ بازنشانی حساب شبیه‌سازی</button>
     </div>
     <p id="disclaimer"></p>
   </section>
@@ -206,6 +270,8 @@ function select(sym){
   qs("#detail-panel").hidden = false;
   qs("#deep-report").innerHTML = "";
   qs("#deep-error").style.display = "none";
+  const ps = qs("#paper-symbol");
+  if(ps && !ps.value.trim()) ps.value = sym;
   renderTickers();
   loadDetail();
 }
@@ -421,6 +487,135 @@ function drawChart(canvas, candles){
 
 qs("#search").addEventListener("input", renderTickers);
 qs("#deep-btn").addEventListener("click", runDeep);
+
+// ---------------- شبیه‌سازی معامله ----------------
+const paperState = { side: "buy" };
+
+function paperMsg(text, ok){
+  const el = qs("#paper-msg");
+  el.className = ok ? "ok" : "err";
+  el.textContent = text;
+  setTimeout(() => { if(el.textContent === text) el.className = ""; }, 6000);
+}
+
+function paperBody(){
+  const t = qs("#paper-type").value;
+  const body = {
+    symbol: qs("#paper-symbol").value.trim().toUpperCase(),
+    side: paperState.side,
+    type: t,
+    qty: qs("#paper-qty").value.trim(),
+  };
+  if(t === "LIMIT" || t === "STOP_LIMIT") body.price = qs("#paper-price").value.trim();
+  if(t === "STOP_LIMIT" || t === "STOP_MARKET") body.stopPrice = qs("#paper-stop").value.trim();
+  return body;
+}
+
+async function placePaper(){
+  const btn = qs("#paper-submit");
+  const body = paperBody();
+  if(!body.symbol || !body.qty){ paperMsg("نماد و مقدار الزامی است.", false); return; }
+  btn.disabled = true;
+  try{
+    const res = await fetch("/api/paper/order", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    const filled = data.status === "FILLED";
+    paperMsg(filled
+      ? `✅ سفارش ${data.id} بلافاصله پر شد (میانگین: ${fmt(data.avgFillPrice)})`
+      : `📌 سفارش ${data.id} ثبت شد و باز ماند (${data.type})`, true);
+    loadPaper();
+  }catch(e){ paperMsg("خطا: " + e.message, false); }
+  finally{ btn.disabled = false; }
+}
+
+async function cancelPaper(id){
+  try{
+    const res = await fetch(`/api/paper/orders/${id}/cancel`, {method: "POST"});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.detail || res.status);
+    paperMsg(`سفارش ${id} لغو شد`, true);
+    loadPaper();
+  }catch(e){ paperMsg("خطا: " + e.message, false); }
+}
+
+function resetPaper(){
+  if(!confirm("حساب شبیه‌سازی به موجودی اولیه بازنشانی شود؟")) return;
+  fetch("/api/paper/reset", {method: "POST"}).then(() => { paperMsg("حساب بازنشانی شد", true); loadPaper(); });
+}
+
+function paperOrderRow(o, cancellable){
+  const dir = o.side === "buy" ? "خرید" : "فروش";
+  const cls = o.side === "buy" ? "up" : "down";
+  const filledInfo = o.avgFillPrice ? ` · میانگین ${fmt(o.avgFillPrice)}` : "";
+  const cancelCell = cancellable && o.status === "OPEN"
+    ? `<td style="width:70px"><button class="paper-cancel" data-id="${esc(o.id)}">لغو</button></td>` : "";
+  return `<tr style="cursor:default">
+    <td class="num muted" style="width:70px">${esc(o.id)}</td>
+    <td class="sym">${esc(o.symbol)}</td>
+    <td class="${cls}">${dir}</td>
+    <td>${esc(o.type)}${o.stopTriggered ? ' <span class="muted">(تریگر شد)</span>' : ""}</td>
+    <td class="num">${fmt(o.qty)}</td>
+    <td class="num">${fmt(o.price)}</td>
+    <td class="num">${fmt(o.stopPrice)}</td>
+    <td><span class="status-pill ${esc(o.status)}">${esc(o.status)}</span>${filledInfo}</td>
+    ${cancelCell}
+  </tr>`;
+}
+
+function renderPaper(a){
+  const b = qs("#paper-balances");
+  const rows = Object.entries(a.balances || {}).map(([cur, bal]) => {
+    const total = Number(bal.free) + Number(bal.locked);
+    const locked = Number(bal.locked) > 0 ? ` <span class="muted">(+${fmt(bal.locked)} قفل)</span>` : "";
+    return `<div class="bal-chip">${esc(cur)}: <b>${fmt(bal.free)}</b>${locked}</div>`;
+  });
+  b.innerHTML = rows.join("") + `<div class="bal-chip muted">کارمزد شبیه‌سازی: ${fmt(a.feeRatePct)}٪</div>`;
+  const holds = a.holdings || [];
+  qs("#paper-holdings-body").innerHTML = holds.map(h => `
+    <tr style="cursor:default">
+      <td class="sym">${esc(h.currency)}</td>
+      <td class="num">${fmt(h.total)}${Number(h.locked) > 0 ? ` <span class="muted">(+${fmt(h.locked)})</span>` : ""}</td>
+      <td class="num">${fmt(h.price)}</td>
+      <td class="num">${fmt(h.value)} ${esc(h.quote)}</td>
+      <td class="num ${chgClass(h.unrealizedPnl)}">${fmt(h.unrealizedPnl)}</td>
+    </tr>`).join("") || `<tr style="cursor:default"><td colspan="5" class="muted">دارایی‌ای وجود ندارد</td></tr>`;
+  const pnl = a.realizedPnl || {};
+  const pnlText = Object.entries(pnl).filter(([,v]) => Number(v) !== 0)
+    .map(([q, v]) => `PnL محقق‌شده (${esc(q)}): <span class="${chgClass(v)}"><b>${fmt(v)}</b></span>`).join(" · ");
+  qs("#paper-pnl").innerHTML = pnlText || "PnL محقق‌شده: هنوز معاملهٔ بسته‌ای ثبت نشده";
+  const open = a.openOrders || [];
+  qs("#paper-open-body").innerHTML = open.map(o => paperOrderRow(o, true)).join("")
+    || `<tr style="cursor:default"><td colspan="9" class="muted">سفارش بازی وجود ندارد</td></tr>`;
+  qs("#paper-open-body").querySelectorAll(".paper-cancel").forEach(btn => btn.onclick = () => cancelPaper(btn.dataset.id));
+  const hist = a.orderHistory || [];
+  qs("#paper-history-body").innerHTML = hist.map(o => paperOrderRow(o, false)).join("")
+    || `<tr style="cursor:default"><td colspan="9" class="muted">تاریخچه‌ای وجود ندارد</td></tr>`;
+}
+
+async function loadPaper(){
+  try{
+    const a = await api("/api/paper/account?refresh=true");
+    renderPaper(a);
+  }catch(e){
+    const el = qs("#paper-msg"); el.className = "err"; el.textContent = "خطا در حساب شبیه‌سازی: " + e.message;
+  }
+}
+
+qs("#paper-submit").addEventListener("click", placePaper);
+qs("#paper-reset").addEventListener("click", resetPaper);
+document.querySelectorAll(".side-btn").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".side-btn").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  paperState.side = btn.dataset.side;
+});
+qs("#paper-type").addEventListener("change", () => {
+  const t = qs("#paper-type").value;
+  qs("#paper-price").disabled = !(t === "LIMIT" || t === "STOP_LIMIT");
+  qs("#paper-stop").disabled = !(t === "STOP_LIMIT" || t === "STOP_MARKET");
+});
+qs("#paper-price").disabled = false;
+qs("#paper-stop").disabled = true;
 document.querySelectorAll(".chip[data-quote]").forEach(ch => ch.onclick = () => {
   document.querySelectorAll(".chip[data-quote]").forEach(x => x.classList.remove("active"));
   ch.classList.add("active");
@@ -435,8 +630,10 @@ window.addEventListener("resize", () => drawChart(qs("#chart"), state.lastCandle
   applyMeta();
   loadLLMStatus();
   await loadTickers();
+  loadPaper();
   setInterval(loadTickers, 15000);
   setInterval(() => { if(state.selected) loadDetail(); }, 7000);
+  setInterval(loadPaper, 8000);
 })();
 </script>
 </body>

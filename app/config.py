@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import lru_cache
 
 from .client import BASE_URL, PUBLIC_THROTTLE_PER_MIN
@@ -20,6 +21,13 @@ DEFAULT_LLM_MODEL = "gpt-4o-mini"
 DEFAULT_LLM_TIMEOUT_SECONDS = 60.0
 DEFAULT_LLM_MAX_TOKENS = 1600
 DEFAULT_LLM_TEMPERATURE = 0.2
+
+# شبیه‌سازی معامله (paper trading) — کارمزد پیش‌فرض صفر چون جدول کارمزد صرافی
+# در مستندات عمومی منتشر نشده است؛ کاربر می‌تواند واقعی‌ترین مقدار را تنظیم کند.
+DEFAULT_PAPER_STATE_PATH = "data/paper_state.json"
+DEFAULT_PAPER_START_USDT = Decimal("1000")
+DEFAULT_PAPER_START_IRT = Decimal("500000000")
+MAX_PAPER_FEE_PCT = 100.0
 
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
@@ -46,6 +54,18 @@ def _env_int(name: str, default: int, minimum: int = 1) -> int:
     return value if value >= minimum else default
 
 
+def _env_decimal(name: str, default: Decimal, minimum: Decimal = Decimal("0")) -> Decimal:
+    """خواندن عدد اعشاری دقیق (Decimal) از محیط؛ نامعتبر یا کمتر از حداقل → پیش‌فرض."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = Decimal(raw)
+    except ValueError:
+        return default
+    return value if value >= minimum else default
+
+
 @dataclass(frozen=True)
 class Settings:
     """تنظیمات اجرایی برنامه (صرافی + سرویس LLM)."""
@@ -61,6 +81,11 @@ class Settings:
     llm_timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS
     llm_max_tokens: int = DEFAULT_LLM_MAX_TOKENS
     llm_temperature: float = DEFAULT_LLM_TEMPERATURE
+    # شبیه‌سازی معامله — همهٔ مقادیر مجازی و محلی‌اند؛ هیچ ارتباطی به سفارش واقعی ندارند
+    paper_fee_pct: float = 0.0
+    paper_state_path: str = DEFAULT_PAPER_STATE_PATH
+    paper_start_usdt: Decimal = DEFAULT_PAPER_START_USDT
+    paper_start_irt: Decimal = DEFAULT_PAPER_START_IRT
 
 
 def load_settings() -> Settings:
@@ -76,6 +101,10 @@ def load_settings() -> Settings:
         llm_timeout_seconds=_env_float("OKEX_LLM_TIMEOUT_SECONDS", DEFAULT_LLM_TIMEOUT_SECONDS),
         llm_max_tokens=_env_int("OKEX_LLM_MAX_TOKENS", DEFAULT_LLM_MAX_TOKENS),
         llm_temperature=_env_float("OKEX_LLM_TEMPERATURE", DEFAULT_LLM_TEMPERATURE, minimum=0.0),
+        paper_fee_pct=min(_env_float("OKEX_PAPER_FEE_PCT", 0.0, minimum=0.0), MAX_PAPER_FEE_PCT),
+        paper_state_path=(os.environ.get("OKEX_PAPER_STATE_PATH", "") or DEFAULT_PAPER_STATE_PATH),
+        paper_start_usdt=_env_decimal("OKEX_PAPER_START_USDT", DEFAULT_PAPER_START_USDT),
+        paper_start_irt=_env_decimal("OKEX_PAPER_START_IRT", DEFAULT_PAPER_START_IRT),
     )
 
 

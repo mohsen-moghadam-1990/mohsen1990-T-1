@@ -181,22 +181,37 @@ export OKEX_PAPER_FEE_PCT=0              # مثلاً 0.1 اگر کارمزد و
 export OKEX_PAPER_STATE_PATH=data/paper_state.json   # وضعیت محلی (gitignore شده)
 ```
 
-## اجرا
+## اجرا — شروع سریع روی سیستم شما (نسخهٔ نهایی ۱٫۰٫۰)
 
 ```bash
+# ۱) نصب (یک‌بار)
 python3 -m venv .venv
 source .venv/bin/activate        # ویندوز (PowerShell): .venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-dev.txt
+pytest                           # ۲۳۸ آزمون آفلاین — بدون نیاز به اینترنت
 
-pytest                           # آزمون‌های آفلاین — بدون نیاز به اینترنت
-
-# داشبورد با دادهٔ واقعی (روی سیستمی که به صرافی دسترسی دارد):
+# ۲) اجرای داشبورد با دادهٔ واقعی صرافی:
 uvicorn app.server:app --host 0.0.0.0 --port 8000
-
-# حالت نمایشی (بدون اتصال به صرافی، دادهٔ ساختگی):
+#    یا با make:  make run          |  حالت نمایشی:  make run-demo
+#    حالت نمایشی (بدون اتصال به صرافی، دادهٔ ساختگی):
 OKEX_DEMO=1 uvicorn app.server:app --port 8000
+
+# ۳) قفل داشبورد (توصیه‌شده): نخستین «ساخت رمز» در UI، یا CLI:
+python tools/setup_auth.py set-password      # + enable-totp برای دومرحله‌ای
+#    حالت سخت‌گیرانه:  export OKEX_DASHBOARD_PASSWORD="..."
+
+# ۴) کلیدها از داخل داشبورد وارد می‌شوند (پنل «🔑 کلیدها») یا CLI:
+python tools/setup_keys.py
+#    متغیرهای محیطی همیشه اولویت دارند: OKEX_EXCHANGE_API_KEY / OKEX_EXCHANGE_API_SECRET / OKEX_LLM_API_KEY
+
+# ۵) معاملهٔ واقعی: پیشنهاد دستیار → «⤵️ انتقال به فرم سفارش واقعی» → پیش‌نمایش →
+#    ثبت نهایی فقط با تایپ دقیق واژهٔ «تایید» (حالت نمایشی سفارش واقعی را کامل می‌بندد)
 ```
 
+نکات مهم برای استفادهٔ واقعی:
+- روی سیستمی که به `sapi.ok-ex.io` دسترسی دارد، داده‌ها واقعی‌اند؛ در شبکه‌های بدون دسترسی از `OKEX_DEMO=1` استفاده کنید
+- همهٔ وضعیت‌ها محلی‌اند و در `data/` (gitignore-شده) ذخیره می‌شوند: کلیدها، حسابرسی، KPIها، موقعیت‌های پایش، هشدارها، پیکربندی ورود
+- محیط‌های کمکی: `make check` (همان CI)، `make live-check` (بررسی اتصال)، `python -m tools.deep_report BTC-USDT --interval 4h` (گزارش عمیق)
 بررسی زندهٔ اتصال (فقط‌خواندنی، بدون کلید):
 
 ```bash

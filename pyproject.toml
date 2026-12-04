@@ -1,6 +1,6 @@
 [project]
 name = "okex-analysis"
-version = "0.9.0"
+version = "1.0.0"
 description = "Read-only market analysis app for the Iranian OK-Exchange (ok-ex.io)"
 requires-python = ">=3.11"
 

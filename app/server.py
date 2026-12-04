@@ -40,6 +40,7 @@ from .keys import KEY_EXCHANGE_API, KEY_EXCHANGE_SECRET, KEY_LLM, RuntimeKeyStor
 from .live import CONFIRM_WORD, LiveOrderRejected, LiveOrderService
 from .llm.client import LLMClient, LLMError, MockLLMClient, OpenAICompatibleClient
 from .models import Candle, OrderBook, Pair, Ticker, Trade
+from .monitor import StrategyPosition, StrategyPositionStore, run_strategy_monitor
 from .paper.engine import PaperEngine
 from .paper.models import PaperOrderRejected
 from .paper.store import PaperStore
@@ -48,6 +49,7 @@ from .strategy import (
     build_proposal,
     new_kpis,
     paper_entry_qty,
+    tp_sl_prices,
 )
 from .trade import OkexTradeClient, TradeError
 
@@ -97,6 +99,12 @@ def get_alert_store() -> AlertStore:
 def get_strategy_store() -> StrategyStore:
     """ذخیره‌گاه KPIهای استراتژی کاربر (فایل gitignore-شدهٔ data/strategy.json)."""
     return StrategyStore(get_settings().strategy_path)
+
+
+@lru_cache(maxsize=1)
+def get_position_store() -> StrategyPositionStore:
+    """ذخیره‌گاه موقعیت‌های استراتژی تحت پایش (فایل gitignore-شدهٔ data/strategy_positions.json)."""
+    return StrategyPositionStore(get_settings().strategy_positions_path)
 
 
 def get_paper_engine(
@@ -168,14 +176,17 @@ def _alert_watch_provider() -> MarketProvider:
 
 
 async def _alert_watch_loop() -> None:
-    """حلقهٔ پس‌زمینهٔ هشدارها — خطاها فقط نادیده/ثبت می‌شوند (هرگز سفارش)."""
+    """حلقهٔ پس‌زمینه — هشدارها و پایش استراتژی؛ خطاها فقط نادیده می‌شوند (هرگز سفارش)."""
     while True:
         interval = get_settings().alert_interval_seconds
         await asyncio.sleep(interval if interval > 0 else 30.0)
         if interval <= 0:
             continue
+        provider = _alert_watch_provider()
         with contextlib.suppress(Exception):
-            run_alert_check(_alert_watch_provider(), get_alert_store())
+            run_alert_check(provider, get_alert_store())
+        with contextlib.suppress(Exception):
+            run_strategy_monitor(provider, get_position_store(), get_alert_store())
 
 
 app = FastAPI(title="OK-EX Market Viewer (read-only)", version=__version__, lifespan=lifespan)
@@ -854,6 +865,7 @@ def api_strategy_execute_paper(
     store: StrategyStore = Depends(get_strategy_store),
     provider: MarketProvider = Depends(get_provider),
     engine: PaperEngine = Depends(get_paper_engine),
+    positions: StrategyPositionStore = Depends(get_position_store),
 ) -> dict[str, Any]:
     """اجرای ورودِ پیشنهاد در شبیه‌سازی (سفارش MARKET مجازی) — هیچ سفارش واقعی نمی‌زند."""
     kpis = store.get()
@@ -879,9 +891,78 @@ def api_strategy_execute_paper(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except OkexError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    # ثبت موقعیت برای پایش خودکار TP/SL (مرحلهٔ ۸) — قیمت ورود از پر شدن واقعی‌نما
+    fill_price = order.avg_fill_price
+    if fill_price is None and order.fills:
+        fill_price = order.fills[0].price
+    if fill_price is None:
+        fill_price = Decimal(proposal["entryPrice"])
+    tp, sl = tp_sl_prices(fill_price, proposal["side"], kpis)
+    position = positions.add(
+        StrategyPosition(
+            symbol=proposal["symbol"],
+            side=str(proposal["side"]),
+            entry_price=fill_price,
+            tp_price=tp,
+            sl_price=sl,
+            interval=body.interval,
+            paper_order_id=order.id,
+        )
+    )
     return {
         "proposal": proposal,
         "order": order.to_dict(),
-        "note": "ورود در شبیه‌سازی ثبت شد؛ حد سود/حد ضرر فقط پیشنهاد قیمتی‌اند و باید خودتان مدیریت/پایش کنید",
+        "monitor": position.to_dict(),
+        "note": "ورود در شبیه‌سازی ثبت شد؛ موقعیت برای پایش خودکار حد سود/حد ضرر زیر نظر است — پایش فقط اعلان می‌دهد و هیچ سفارشی نمی‌سازد",
         "readOnly": True,
     }
+
+
+# ---------------- پایش خودکار استراتژی — فقط اعلان، بدون سفارش ----------------
+
+
+@app.get("/api/strategy/monitor")
+def api_strategy_monitor(
+    store: StrategyPositionStore = Depends(get_position_store),
+) -> dict[str, Any]:
+    """موقعیت‌های تحت پایش با شفافیت کامل: آخرین قیمت/آخرین بررسی/آخرین خطا."""
+    return {
+        "positions": [p.to_dict() for p in store.list_all()],
+        "checkIntervalSeconds": get_settings().alert_interval_seconds,
+        "readOnly": True,
+        "note": "پایش فقط اعلان می‌سازد؛ هیچ سفارشی از این مسیر ساخته نمی‌شود و موجودی شبیه‌سازی تغییر نمی‌کند",
+    }
+
+
+@app.post("/api/strategy/monitor/check")
+def api_strategy_monitor_check(
+    provider: MarketProvider = Depends(get_provider),
+    store: StrategyPositionStore = Depends(get_position_store),
+    alerts: AlertStore = Depends(get_alert_store),
+) -> dict[str, Any]:
+    """یک دور پایش فوری — TP/SL موقعیت‌های باز را روی تیکر عمومی می‌سنجد (فقط اعلان)."""
+    try:
+        events = run_strategy_monitor(provider, store, alerts)
+    except (ValueError, OkexError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "checkedAt": int(time.time() * 1000),
+        "triggered": len(events),
+        "events": [e.to_dict() for e in events],
+        "readOnly": True,
+    }
+
+
+@app.delete("/api/strategy/monitor/{position_id}")
+def api_strategy_monitor_delete(
+    position_id: str,
+    store: StrategyPositionStore = Depends(get_position_store),
+) -> dict[str, Any]:
+    """خروج از پایش یک موقعیت (رویدادهای گذشته در جریان هشدارها می‌مانند)."""
+    try:
+        deleted = store.delete(position_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"موقعیت {position_id} یافت نشد")
+    return {"deleted": True, "id": position_id}

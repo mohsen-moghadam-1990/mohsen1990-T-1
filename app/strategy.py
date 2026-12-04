@@ -150,6 +150,21 @@ class StrategyStore:
         return existed
 
 
+def tp_sl_prices(entry: Decimal, side: str, kpis: StrategyKPIs) -> tuple[Decimal, Decimal]:
+    """قیمت حد سود و حد ضرر از KPIهای کاربر — تک‌منبع حقیقت برای پیشنهاد و پایش.
+
+    لانگ: حد سود بالای ورود و حد ضرر زیر آن؛ شورت برعکس. فرمول شفاف درصدی است
+    و در ماژول پایش (مرحلهٔ ۸) هم با همین تابع محاسبه می‌شود تا هر دو جا یک ریاضی داشته باشند.
+    """
+    if side not in ("long", "short"):
+        raise ValueError("جهت فقط long یا short است")
+    tp_pct = kpis.target_profit_pct / Decimal("100")
+    sl_pct = kpis.max_loss_pct / Decimal("100")
+    if side == "long":
+        return entry * (Decimal("1") + tp_pct), entry * (Decimal("1") - sl_pct)
+    return entry * (Decimal("1") - tp_pct), entry * (Decimal("1") + sl_pct)
+
+
 def _suggested_side(candles: list[Candle]) -> tuple[str, str]:
     """جهت پیشنهادی از EMA21/EMA50 موجود — شفاف و قابل بازنویسی توسط کاربر."""
     closes = [float(c.close) for c in candles]
@@ -186,16 +201,11 @@ def build_proposal(
     auto_side, trend_note = _suggested_side(candles)
     chosen = side or auto_side
     entry = t.last_price
-    tp_pct = kpis.target_profit_pct / Decimal("100")
-    sl_pct = kpis.max_loss_pct / Decimal("100")
+    tp_price, sl_price = tp_sl_prices(entry, chosen, kpis)
     if chosen == "long":
-        tp_price = entry * (Decimal("1") + tp_pct)
-        sl_price = entry * (Decimal("1") - sl_pct)
         guard_price = sl_price * (Decimal("1") - GUARD_SLIPPAGE)
         guard_side = "sell"
     else:
-        tp_price = entry * (Decimal("1") - tp_pct)
-        sl_price = entry * (Decimal("1") + sl_pct)
         guard_price = sl_price * (Decimal("1") + GUARD_SLIPPAGE)
         guard_side = "buy"
     atr14 = atr(candles, 14)

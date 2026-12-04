@@ -42,6 +42,8 @@ MIN_ALERT_INTERVAL_SECONDS = 10.0
 
 # دستیار استراتژی — دو KPI کاربر (سود هدف / حداکثر ضرر) در فایل محلی gitignore-شده
 DEFAULT_STRATEGY_PATH = "data/strategy.json"
+# موقعیت‌های استراتژی تحت پایش پس‌زمینه (TP/SL) — فایل محلی gitignore-شده
+DEFAULT_STRATEGY_POSITIONS_PATH = "data/strategy_positions.json"
 
 
 def _env_float(name: str, default: float, minimum: float = 1e-9) -> float:
@@ -108,6 +110,7 @@ class Settings:
     alert_interval_seconds: float = DEFAULT_ALERT_INTERVAL_SECONDS
     # دستیار استراتژی — KPIهای کاربر (فایل محلی gitignore-شده)
     strategy_path: str = DEFAULT_STRATEGY_PATH
+    strategy_positions_path: str = DEFAULT_STRATEGY_POSITIONS_PATH
 
 
 def load_settings() -> Settings:
@@ -140,6 +143,9 @@ def load_settings() -> Settings:
             )
         ),
         strategy_path=(os.environ.get("OKEX_STRATEGY_PATH", "") or DEFAULT_STRATEGY_PATH),
+        strategy_positions_path=(
+            os.environ.get("OKEX_STRATEGY_POSITIONS_PATH", "") or DEFAULT_STRATEGY_POSITIONS_PATH
+        ),
     )
 
 

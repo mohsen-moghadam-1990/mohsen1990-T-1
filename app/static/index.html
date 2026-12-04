@@ -201,6 +201,13 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
       <span class="muted" id="strat-status" style="font-size:11.5px;align-self:center"></span>
     </div>
     <div id="strat-result"></div>
+    <h3 style="font-size:13.5px;margin:16px 0 6px">👁 پایش خودکار موقعیت‌ها — بر اساس KPIهای شما</h3>
+    <div id="monitor-note" class="muted" style="font-size:11.5px;margin-bottom:8px">هر ورود شبیه‌سازی به‌طور خودکار زیر نظر گرفته می‌شود؛ رسیدن به حد سود (رویداد اطلاع) یا حد ضرر (رویداد هشدار) در همان جریان هشدارها اعلام می‌شود. پایش فقط اعلان می‌دهد — هیچ سفارشی نمی‌سازد.</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button class="btn-ghost" id="monitor-check">🔍 پایش الان</button>
+      <span class="muted" id="monitor-status" style="font-size:11.5px;align-self:center"></span>
+    </div>
+    <div id="monitor-list"><p class="muted" style="font-size:12.5px">موقعیتی تحت پایش نیست.</p></div>
   </section>
   <section class="panel">
     <h2>بازارها</h2>
@@ -366,7 +373,7 @@ footer{padding:12px 18px;color:#64748b;font-size:11.5px;border-top:1px solid var
     <p class="muted" style="font-size:11px;margin:10px 0 0">پایش پس‌زمینه هر دورهٔ تنظیم‌شده (پیش‌فرض ۳۰ ثانیه) اجرا می‌شود؛ رویدادها فقط در فایل محلی data/alerts.json ذخیره می‌شوند.</p>
   </section>
 </main>
-<footer>مراحل ۱–۷ کامل · اسپات + شبیه‌سازی + دستیار استراتژی + هشدارها · سفارش واقعی فقط با تأیید دستی «تایید» · API عمومی: sapi.ok-ex.io</footer>
+<footer>مراحل ۱–۸ کامل · اسپات + شبیه‌سازی + دستیار استراتژی + پایش TP/SL + هشدارها · سفارش واقعی فقط با تأیید دستی «تایید» · API عمومی: sapi.ok-ex.io</footer>
 <script>
 "use strict";
 const qs = (s) => document.querySelector(s);
@@ -1210,12 +1217,61 @@ async function executePaper(){
     renderProposal(d.proposal);
     qs("#strat-status").textContent = `ورود شبیه‌سازی ثبت شد ✅ (سفارش ${d.order.id ? String(d.order.id).slice(0,8) : ""})`;
     if(typeof loadPaper === "function") loadPaper();
+    if(typeof loadMonitor === "function") loadMonitor();
   }catch(e){ qs("#strat-status").textContent = "خطا: " + e.message; }
 }
 qs("#strat-build").addEventListener("click", buildProposal);
 qs("#strat-paper").addEventListener("click", executePaper);
 qs("#strat-symbol").addEventListener("keydown", e => { if(e.key === "Enter") buildProposal(); });
 loadStrategyStatus();
+// ---------------- پایش خودکار موقعیت‌های استراتژی ----------------
+function monitorRow(p){
+  const chip = p.status === "watching"
+    ? `<span class="alert-info">در پایش</span>`
+    : p.status === "tp_hit" ? `<span class="alert-info">🎯 رسید به حد سود</span>`
+    : p.status === "sl_hit" ? `<span class="alert-warn">🛡 رسید به حد ضرر</span>`
+    : `<span class="alert-warn">بسته‌شده</span>`;
+  const err = p.lastError ? `<br><span class="down" style="font-size:11px">${esc(p.lastError)}</span>` : "";
+  const d = p.lastCheckedAt ? new Date(p.lastCheckedAt).toLocaleTimeString("fa-IR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}) : "—";
+  return `<tr style="cursor:default">
+    <td><b>${esc(p.symbol)}</b><br><span class="muted" style="font-size:11px">${esc(p.sideFa)} · ${esc(p.interval)}</span></td>
+    <td class="num">${fmt(p.entryPrice)}</td>
+    <td class="num up">${fmt(p.tpPrice)}</td>
+    <td class="num down">${fmt(p.slPrice)}</td>
+    <td class="num">${p.lastValue ? fmt(p.lastValue) : "—"}${err}</td>
+    <td>${chip}<br><span class="muted" style="font-size:11px">${d}</span></td>
+    <td><button class="chip" onclick="deleteMonitor('${p.id}')">خروج از پایش</button></td>
+  </tr>`;
+}
+async function loadMonitor(){
+  try{
+    const data = await api("/api/strategy/monitor");
+    const positions = data.positions || [];
+    qs("#monitor-list").innerHTML = positions.length
+      ? `<table><thead><tr><th>موقعیت</th><th>ورود</th><th>حد سود</th><th>حد ضرر</th><th>آخرین قیمت</th><th>وضعیت</th><th></th></tr></thead><tbody>${positions.map(monitorRow).join("")}</tbody></table>`
+      : `<p class="muted" style="font-size:12.5px">موقعیتی تحت پایش نیست.</p>`;
+    const watching = positions.filter(p => p.status === "watching").length;
+    qs("#monitor-status").textContent = `${positions.length} موقعیت (${watching} در پایش) · پایش پس‌زمینه هر ${Math.round(data.checkIntervalSeconds || 30)} ثانیه`;
+  }catch(e){ qs("#monitor-status").textContent = "خطا در بارگیری پایش: " + e.message; }
+}
+async function checkMonitor(){
+  qs("#monitor-status").textContent = "در حال پایش…";
+  try{
+    const data = await api("/api/strategy/monitor/check", {method:"POST"});
+    qs("#monitor-status").textContent = data.triggered > 0
+      ? `پایش انجام شد — ${data.triggered} رویداد تازه 🔔`
+      : "پایش انجام شد — هنوز به TP/SL نرسیده";
+    await loadMonitor();
+  }catch(e){ qs("#monitor-status").textContent = "خطا: " + e.message; }
+}
+async function deleteMonitor(id){
+  await fetch(`/api/strategy/monitor/${id}`, {method:"DELETE"});
+  await loadMonitor();
+}
+qs("#monitor-check").addEventListener("click", checkMonitor);
+loadMonitor();
+setInterval(loadMonitor, 30000);
+
 
 </script>
 </body>
